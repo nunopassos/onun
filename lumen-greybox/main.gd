@@ -53,14 +53,61 @@ const M_TREE := "res://models/world/tree.glb"
 const M_ARCH := "res://models/world/ruined_arch.glb"
 const POST_HEIGHT := 1.3
 const LIGHTHOUSE_HEIGHT := 12.3   # puts the lantern room at about 10.5 m
+# Second batch. These are scaled by _fit, which measures each model, so their
+# raw size does not matter. Every one faces along its own +X axis.
+const M_FOUNTAIN := "res://models/world/fountain.glb"
+const M_STATUE := "res://models/world/statue.glb"
+const M_SHELF := "res://models/world/bookshelf.glb"
+const M_NOOK := "res://models/world/charging_nook.glb"
+const M_THORNS := "res://models/world/thorns.glb"
+const M_GLOWCAPS := "res://models/world/glowcaps.glb"
+const M_RUIN_WALL := "res://models/world/ruined_wall.glb"
+const M_ROCK := "res://models/world/cliff_rock.glb"
 # Decorative ruined arches: position, yaw (degrees), height, span (width).
 # The model's opening faces its own X axis, so yaw 90 makes it span east-west.
 const ARCHES := [
-	[Vector3(0, 0, -5.3), 90.0, 7.0, 11.0],     # over the Alcove exit
-	[Vector3(0, 0, -16.6), 90.0, 7.0, 11.0],    # Old Square entrance
 	[Vector3(-4.5, 0, -39.3), 90.0, 6.0, 6.5],  # Old Square, against the back wall
 	[Vector3(11.2, 0, -27.2), 0.0, 5.5, 5.0],  # Old Square, against the east wall
 ]
+# Gateway arches over the 6 m wide paths, at true proportions (scale 9: 9 m tall,
+# 3 m opening). The pillars stand in the side walls and are solid.
+const GATEWAYS := [Vector3(0, 0, -6), Vector3(0, 0, -16)]
+const GATEWAY_SCALE := 9.0
+# Ruined wall pieces along the inner faces of the Old Square and Archive walls:
+# centre (base height in y), the direction the windowed side faces, length.
+const RUIN_WALLS := [
+	[Vector3(11.25, 0, -21), Vector3(-1, 0, 0), 4.5],
+	[Vector3(11.25, 0, -35), Vector3(-1, 0, 0), 4.5],
+	[Vector3(-11.25, 0, -20.5), Vector3(1, 0, 0), 4.0],
+	[Vector3(-11.25, 0, -35.5), Vector3(1, 0, 0), 4.5],
+	[Vector3(-8.5, 0, -16.75), Vector3(0, 0, -1), 4.5],
+	[Vector3(8.5, 0, -16.75), Vector3(0, 0, -1), 4.5],
+	[Vector3(10, 0, -39.25), Vector3(0, 0, 1), 3.5],
+	[Vector3(-41.25, 2, -25), Vector3(1, 0, 0), 4.0],
+	[Vector3(-26.75, 2, -22.6), Vector3(-1, 0, 0), 3.0],
+	[Vector3(-26.75, 2, -33.5), Vector3(-1, 0, 0), 4.0],
+	[Vector3(-39.75, 2, -35.25), Vector3(0, 0, 1), 3.5],
+	[Vector3(-28.75, 2, -35.25), Vector3(0, 0, 1), 3.5],
+]
+# Cliff rocks sit along the tops of these walls (indices into WALLS), one every
+# ROCK_SPACING metres, sunk into the wall so they hang over nothing you walk on.
+const ROCK_WALLS := [0, 1, 2, 3, 4, 5, 6, 13, 14, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+const ROCK_SPACING := 6.0
+# Glowcaps keep their texture; only the teal of the caps glows, by "energy"
+# (driven from Lumen's distance like the old emission multiplier).
+const GLOWCAP_SHADER := "
+shader_type spatial;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
+uniform vec3 glow_color : source_color = vec3(0.3, 0.95, 0.9);
+uniform float energy = 0.05;
+void fragment() {
+	vec3 c = texture(albedo_tex, UV).rgb;
+	ALBEDO = c;
+	ROUGHNESS = 0.8;
+	float teal = smoothstep(0.05, 0.25, (c.g + c.b) * 0.5 - c.r) * smoothstep(0.12, 0.3, c.b);
+	EMISSION = glow_color * teal * energy;
+}
+"
 
 # Walkable floors: x0, x1, z0, z1, top height, colour, map region.
 # Regions: 0 Alcove, 1 Old Square, 2 Archive, 3 Glowcap Caves, 4 Lighthouse.
@@ -352,6 +399,76 @@ func _model(path: String, pos: Vector3, height: float, yaw_deg := 0.0, span := -
 	return root
 
 
+var _aabb_cache := {}
+
+# Bounds of a model scene in its own space (all its meshes together).
+func _model_aabb(path: String, m: Node3D) -> AABB:
+	if _aabb_cache.has(path):
+		return _aabb_cache[path]
+	var box := AABB()
+	var first := true
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		var xf: Transform3D = mi.transform
+		var p: Node = mi.get_parent()
+		while p != m and p is Node3D:
+			xf = p.transform * xf
+			p = p.get_parent()
+		var b: AABB = xf * mi.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	_aabb_cache[path] = box
+	return box
+
+
+# Load a model and fit it to a size along its own axes: height (y), width (z) and
+# depth (x, the way it faces). 0 keeps the proportions set by the height.
+# The returned node sits at pos with the model's base on its y = 0, centred.
+func _fit(path: String, pos: Vector3, yaw_deg: float, height: float, width := 0.0, depth := 0.0, parent: Node = self) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation_degrees.y = yaw_deg
+	parent.add_child(root)
+	var m: Node3D = load(path).instantiate()
+	var bb := _model_aabb(path, m)
+	var sy := height / bb.size.y
+	var sz := width / bb.size.z if width > 0.0 else sy
+	var sx := depth / bb.size.x if depth > 0.0 else sy
+	m.scale = Vector3(sx, sy, sz)
+	var c := bb.get_center()
+	m.position = Vector3(-c.x * sx, -bb.position.y * sy, -c.z * sz)
+	root.add_child(m)
+	return root
+
+
+# Yaw (degrees) that turns a model's +X front toward a direction.
+func _yaw_to(dir: Vector3) -> float:
+	return rad_to_deg(atan2(-dir.z, dir.x))
+
+
+# The side of a wall that has no walkable floor next to it (unit vector in x, z).
+func _wall_outward(a: Vector2, b: Vector2) -> Vector2:
+	var d := (b - a).normalized()
+	var nrm := Vector2(-d.y, d.x)
+	var probe := (a + b) * 0.5 + nrm * 1.5
+	var rects: Array = []
+	for f in FLOORS:
+		rects.append([f[0], f[1], f[2], f[3]])
+	for r in RAMPS:
+		rects.append(r[4])
+	for r in rects:
+		if probe.x > r[0] and probe.x < r[1] and probe.y > r[2] and probe.y < r[3]:
+			return -nrm
+	return nrm
+
+
+# Keep a block's collision but drop its box/cylinder look (a model replaces it).
+func _solid_only(n: Node3D) -> Node3D:
+	for c in n.get_children():
+		if c is MeshInstance3D:
+			c.queue_free()
+	return n
+
+
 func _box(size: Vector3, pos: Vector3, mat: Material, solid := true, parent: Node = self) -> Node3D:
 	var mesh := MeshInstance3D.new()
 	var bm := BoxMesh.new()
@@ -521,29 +638,60 @@ func _build_props() -> void:
 	_tree_rng.seed = 11
 	for a in ARCHES:
 		_model(M_ARCH, a[0], a[2], a[1], a[3])
-	# The charging alcove Lumen wakes up in.
-	_box(Vector3(3, 3, 1), Vector3(0, 1.5, 5.3), _mat(Color(0.55, 0.5, 0.42)))
-	_box(Vector3(2.2, 2.2, 0.2), Vector3(0, 1.4, 4.75), _mat(C_BRASS, C_BRASS, 0.3), false)
+	# Gateway arches at their real proportions; solid pillars inside the side walls.
+	for g in GATEWAYS:
+		_fit(M_ARCH, g, 90.0, GATEWAY_SCALE)
+		for side in [-1.0, 1.0]:
+			_solid_only(_box(Vector3(1.3, 4, 3.4), g + Vector3(side * 2.15, 2, 0), null))
+	# The charging nook Lumen wakes up in, its opening facing the start.
+	_solid_only(_box(Vector3(3, 3, 1), Vector3(0, 1.5, 5.3), null))
+	_fit(M_NOOK, Vector3(0, 0, 5.2), _yaw_to(Vector3(0, 0, -1)), 3.0)
 	_tree(-4, 2)
-	_tree(4.2, -3, 0, 0.8)
+	_tree(4.3, 0.8, 0, 0.8)
 	# Old Square: cracked fountain, a statue hiding the marker, trees.
-	_cylinder(2.5, 0.7, Vector3(0, 0.35, -28), _mat(Color(0.6, 0.6, 0.55)))
-	_cylinder(0.5, 2.0, Vector3(0, 1.0, -28), _mat(Color(0.62, 0.62, 0.58)))
-	_box(Vector3(2, 0.8, 1.5), Vector3(7, 0.4, -35), _mat(Color(0.55, 0.55, 0.5)))
-	_box(Vector3(1.2, 3.0, 1.0), Vector3(7, 2.3, -35), _mat(Color(0.66, 0.66, 0.6)))
-	_sphere(0.6, Vector3(7, 4.2, -35), _mat(Color(0.66, 0.66, 0.6)))
+	_solid_only(_cylinder(2.5, 0.7, Vector3(0, 0.35, -28), null))
+	_solid_only(_cylinder(0.5, 2.0, Vector3(0, 1.0, -28), null))
+	_fit(M_FOUNTAIN, Vector3(0, 0, -28), 0.0, 2.4)   # about 5 m across
+	_solid_only(_box(Vector3(2, 0.8, 1.5), Vector3(7, 0.4, -35), null))
+	_solid_only(_box(Vector3(1.2, 3.0, 1.0), Vector3(7, 2.3, -35), null))
+	_fit(M_STATUE, Vector3(7, 0, -35), _yaw_to(Vector3(-7, 0, 11)), 4.5)
 	for p in [Vector2(10, -18), Vector2(-10, -18), Vector2(10, -24), Vector2(-10, -38), Vector2(10, -30.5)]:
 		_tree(p.x, p.y)
 	# Archive: rows of shelves and a table with the torn page showing the Lighthouse.
 	for p in [Vector2(-39, -20.9), Vector2(-35, -20.9), Vector2(-31, -20.9), Vector2(-28, -20.9)]:
-		_box(Vector3(3, 3, 0.8), Vector3(p.x, 3.5, p.y), _mat(Color(0.38, 0.28, 0.2)))
+		_solid_only(_box(Vector3(3, 3, 0.8), Vector3(p.x, 3.5, p.y), null))
+		_fit(M_SHELF, Vector3(p.x, 2, p.y), _yaw_to(Vector3(0, 0, -1)), 3.0, 2.8, 0.8)
 	for p in [Vector2(-40, -30), Vector2(-29, -30)]:
-		_box(Vector3(3, 2.6, 0.8), Vector3(p.x, 3.3, p.y), _mat(Color(0.38, 0.28, 0.2)))
+		_solid_only(_box(Vector3(3, 2.6, 0.8), Vector3(p.x, 3.3, p.y), null))
+		# Back to back, so the room sees books from both sides.
+		for dz in [-1.0, 1.0]:
+			_fit(M_SHELF, Vector3(p.x, 2, p.y + dz * 0.2), _yaw_to(Vector3(0, 0, dz)), 2.6, 2.8, 0.4)
 	_box(Vector3(1.6, 0.9, 1.0), Vector3(-40, 2.45, -33.5), _mat(Color(0.4, 0.3, 0.22)))
 	_box(Vector3(0.6, 0.02, 0.8), Vector3(-40, 2.91, -33.5), _mat(Color(0.95, 0.9, 0.75), Color(1, 0.9, 0.7), 0.4), false)
-	# Caves: a few rock pillars.
+	# Caves: a few rock pillars (box collision, cliff rock look).
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
 	for p in [Vector2(-28, -50), Vector2(-42, -50), Vector2(-27, -64), Vector2(-37.5, -56)]:
-		_box(Vector3(2, 5, 2), Vector3(p.x, 4.5, p.y), _mat(C_CAVE_WALL))
+		_solid_only(_box(Vector3(2, 5, 2), Vector3(p.x, 4.5, p.y), null))
+		_fit(M_ROCK, Vector3(p.x, 2, p.y), rng.randf_range(-180.0, 180.0), 5.2, 2.3, 2.3)
+	# Ruined wall pieces against the Old Square and Archive walls.
+	for r in RUIN_WALLS:
+		var length: float = r[2]
+		_fit(M_RUIN_WALL, r[0], _yaw_to(r[1]), length * 0.57, length, 0.8)
+	# Cliff rocks along the tops of the Alcove, cave and outer cliff walls.
+	for i in ROCK_WALLS:
+		var w: Array = WALLS[i]
+		var a: Vector2 = w[0]
+		var b: Vector2 = w[1]
+		var top: float = w[2] + w[3]
+		var out := _wall_outward(a, b)
+		var n := maxi(1, roundi(a.distance_to(b) / ROCK_SPACING))
+		for k in n:
+			var h := rng.randf_range(2.6, 3.6)
+			# Pushed out past the wall, so the wall hides the rock's underside and
+			# nothing hangs over the path: it reads as cliff rising behind the wall.
+			var p := a.lerp(b, (k + 0.5) / n) + out * h * 0.3
+			_fit(M_ROCK, Vector3(p.x, top - h * 0.45, p.y), rng.randf_range(-180.0, 180.0), h, h * 0.75, h * 0.75)
 	# Lighthouse hill trees.
 	for p in [Vector2(-3, -50), Vector2(-4, -53.2), Vector2(8, -66), Vector2(-4, -66)]:
 		_tree(p.x, p.y, 6.0, 0.9)
@@ -628,26 +776,16 @@ func _build_gates() -> void:
 		var visual := Node3D.new()
 		visual.position = pos
 		add_child(visual)
-		var mat := _mat(C_THORN, Color(0.35, 0.05, 0.25), 0.25)
-		for i in 26:
-			var thorn := MeshInstance3D.new()
-			var pm := PrismMesh.new()
-			pm.size = Vector3(0.35, rng.randf_range(1.0, 2.4), 0.35)
-			pm.material = mat
-			thorn.mesh = pm
-			thorn.position = Vector3(rng.randf_range(-size.x / 2, size.x / 2), rng.randf_range(0.4, size.y - 0.4), rng.randf_range(-size.z / 2, size.z / 2))
-			thorn.rotation = Vector3(rng.randf_range(-1.2, 1.2), rng.randf_range(0, TAU), rng.randf_range(-1.2, 1.2))
-			visual.add_child(thorn)
-		for i in 6:
-			var vine := MeshInstance3D.new()
-			var vm := BoxMesh.new()
-			vm.size = Vector3(0.25, 0.25, max(size.x, size.z))
-			vm.material = mat
-			vine.mesh = vm
-			vine.position = Vector3(0, rng.randf_range(0.3, size.y - 0.3), 0)
-			vine.rotation.y = (0.0 if size.z > size.x else PI / 2) + rng.randf_range(-0.3, 0.3)
-			vine.rotation.x = rng.randf_range(-0.4, 0.4)
-			visual.add_child(vine)
+		# Three overlapping Tripo thorn hedges along the gate. The model runs along
+		# its own Z, so turn it 90 degrees for gates that run east-west.
+		var along_z: bool = size.z > size.x
+		var length: float = max(size.x, size.z)
+		var thick: float = min(size.x, size.z)
+		for i in 3:
+			var off := (i - 1) * length / 3.0
+			var p := Vector3(0, 0, off) if along_z else Vector3(off, 0, 0)
+			var yaw := (0.0 if along_z else 90.0) + (180.0 if rng.randf() < 0.5 else 0.0)
+			_fit(M_THORNS, p, yaw, size.y * rng.randf_range(1.0, 1.15), length / 3.0 + 0.9, thick * 1.1, visual)
 		gates.append({"body": body, "visual": visual, "open": false, "data": data})
 
 
@@ -661,13 +799,20 @@ func _build_glowcaps() -> void:
 		Vector2(-36.5, -57.5), Vector2(-29, -51), Vector2(-27, -63), Vector2(-42, -63.5), Vector2(-39.8, -64.6),
 		Vector2(-30, -61.8), Vector2(-33, -47.2),
 	]
+	var shader := Shader.new()
+	shader.code = GLOWCAP_SHADER
 	for p in spots:
-		var s := rng.randf_range(0.6, 1.3)
 		var base := Vector3(p.x, 2.0, p.y)
-		_cylinder(0.08 * s, 0.6 * s, base + Vector3(0, 0.3 * s, 0), _mat(Color(0.8, 0.85, 0.8)), false)
-		var mat := _mat(Color(0.3, 0.7, 0.75), Color(0.3, 0.95, 0.9), 0.05)
-		_sphere(0.32 * s, base + Vector3(0, 0.62 * s, 0), mat, 0.5)
-		glowcaps.append({"mat": mat, "pos": base})
+		var cluster := _fit(M_GLOWCAPS, base, rng.randf_range(-180.0, 180.0), rng.randf_range(0.8, 1.5))
+		# Same texture, but the teal caps (not stems or moss) glow, driven by "energy".
+		var mi: MeshInstance3D = cluster.find_children("*", "MeshInstance3D", true, false)[0]
+		var src := mi.mesh.surface_get_material(0) as BaseMaterial3D
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		mat.set_shader_parameter("albedo_tex", src.albedo_texture if src else null)
+		mat.set_shader_parameter("energy", 0.05)
+		mi.material_override = mat
+		glowcaps.append({"mat": mat, "pos": base, "energy": 0.05})
 
 
 func _build_lighthouse() -> void:
@@ -956,7 +1101,8 @@ func _update_glowcaps() -> void:
 	for c in glowcaps:
 		var d := player.global_position.distance_to(c["pos"])
 		var target: float = 2.5 * clamp(1.0 - d / r, 0.0, 1.0) + 0.05
-		c["mat"].emission_energy_multiplier = lerp(c["mat"].emission_energy_multiplier, target, 0.08)
+		c["energy"] = lerp(float(c["energy"]), target, 0.08)
+		c["mat"].set_shader_parameter("energy", c["energy"])
 
 
 # ---------------------------------------------------------------- scanning
@@ -1328,17 +1474,25 @@ func _gallery() -> void:
 	add_child(cam)
 	cam.current = true
 	# [name, camera, look at, Lumen position, Lumen faces]
+	# [name, camera, look at, Lumen position, Lumen faces, places mapped]
 	var shots := [
-		["world_alcove", Vector3(3.4, 2.0, 5.0), Vector3(-0.6, 2.2, -8), Vector3(0, 0.2, 1.5), Vector3(0, 0, -6)],
-		["world_survey_post", Vector3(0.2, 1.25, -8.3), Vector3(-1.8, 0.85, -10.5), Vector3(0.1, 0.2, -10.6), Vector3(-1.8, 0, -10.5)],
-		["world_old_square", Vector3(1.5, 2.6, -18.5), Vector3(-1, 1.6, -34), Vector3(-1.5, 0.2, -23), Vector3(0, 0, -28)],
+		["world_alcove", Vector3(3.4, 2.0, 5.0), Vector3(-0.6, 2.2, -8), Vector3(0, 0.2, 1.5), Vector3(0, 0, -6), 0],
+		["world_alcove_nook", Vector3(2.6, 2.0, -3.5), Vector3(0, 1.4, 4.5), Vector3(0.3, 0.2, 1.8), Vector3(2.6, 0, -3.5), 0],
+		["world_survey_post", Vector3(0.2, 1.25, -8.3), Vector3(-1.8, 0.85, -10.5), Vector3(0.1, 0.2, -10.6), Vector3(-1.8, 0, -10.5), 0],
+		["world_old_square", Vector3(-1.5, 3.0, -17.5), Vector3(3, 1.6, -31), Vector3(-1.5, 0.2, -22), Vector3(0, 0, -28), 1],
+		["world_thorn_gate", Vector3(-7.5, 2.4, -26), Vector3(-15, 1.6, -28), Vector3(-10.5, 0.2, -27.6), Vector3(-15, 0, -28), 1],
+		["world_archive", Vector3(-27.5, 5.2, -34), Vector3(-36, 2.8, -23), Vector3(-33, 2.2, -27), Vector3(-39, 2, -23.5), 2],
+		["world_caves", Vector3(-30.5, 4.6, -51.5), Vector3(-39, 2.6, -61), Vector3(-34, 2.2, -55), Vector3(-41, 2, -63), 3],
 	]
 	for sh in shots:
+		level = sh[5]
+		_apply_sky(level, 0.01)
 		player.global_position = sh[3]
 		var to: Vector3 = sh[4] - sh[3]
 		model_pivot.rotation.y = atan2(to.x, to.z)
 		cam.look_at_from_position(sh[1], sh[2])
-		await get_tree().create_timer(1.0).timeout
+		await get_tree().create_timer(1.5).timeout
+		print("%s: %d fps" % [sh[0], Engine.get_frames_per_second()])
 		await _shot_to(gallery_dir, sh[0])
 	# The Lighthouse at the ending: night sky, beacon lit, the answering light on.
 	level = 4

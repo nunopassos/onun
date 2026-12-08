@@ -3,9 +3,14 @@
 A playable greybox of the whole Lumen loop from the concept doc: walk the valley, scan four
 brass survey markers, watch the lantern grow brighter and the thorns curl away, then carry the
 finished map up to the Lighthouse and light the beacon. The ground and cliffs are still simple
-blocks (now with a light procedural texture: grass, cobbles, stone), dressed with four Tripo
-models in `models/world/`: the brass survey posts, the Lighthouse, the trees and ruined arches
-(the arches are decoration only and block nothing). Lumen is the
+blocks (now with a light procedural texture: grass, cobbles, stone), dressed with twelve Tripo
+models in `models/world/`: the brass survey posts, the Lighthouse, trees, ruined arches, the
+charging nook Lumen wakes in, the Old Square fountain and lamplighter statue, Archive bookshelves,
+thorn hedges at the gates, glowcap clusters in the caves (their teal caps light up as Lumen comes
+near), ruined wall pieces in the Square and Archive, and cliff rocks along the cliff tops and as the
+cave pillars. The models are only the look: the invisible blocks underneath still do the
+collision, so the layout plays exactly as before. The two gateway arches over the path are at
+their true shape now (9 m tall, 3 m opening) with solid pillars; the other arches block nothing. Lumen is the
 v2 Tripo model (`models/lumen.glb`, taller egg body, lantern on a stalk; animations idle, walk,
 look_around for scanning and wave_goodbye_01 at the beacon). The first model is kept in
 `models/old-lumen-v1/` (Godot ignores that folder).
@@ -46,4 +51,6 @@ Everything is built in `main.gd`. The layout lives in the lists at the top (`FLO
 and prints `AUTOPLAY OK` when it reaches the ending (or `AUTOPLAY FAIL` with where it got stuck).
 Add `--shots=/some/folder` (without `--headless`) to save screenshots along the way.
 `-- --gallery=/some/folder` (without `--headless`) saves four posed views of the world instead
-(Alcove, a survey post, the Old Square, the Lighthouse at the ending); see `shots-world/`.
+(Alcove, the charging nook, a survey post, the Old Square, a thorn gate, the Archive, the
+Glowcap Caves, the Lighthouse at the ending) and prints the frame rate at each; see
+`shots-world-2/`.
