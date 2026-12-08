@@ -12,8 +12,8 @@ const MapView := preload("res://map_view.gd")
 
 const MODEL_PATH := "res://models/lumen.glb"
 const MODEL_YAW := -90.0
-# The v2 model is 1.0 tall (old one 0.91); keep Lumen the same size on screen.
-const MODEL_SCALE := 0.91
+# The v2 model is 1.0 tall. Shown bigger than the old one so its design reads on screen.
+const MODEL_SCALE := 1.4
 # Animation names inside lumen.glb.
 const ANIM_IDLE := "idle"
 const ANIM_WALK := "walk"
@@ -141,6 +141,7 @@ var lantern: OmniLight3D
 var firefly: MeshInstance3D
 var cam_pivot: Node3D
 var spring: SpringArm3D
+var fill_light: OmniLight3D
 var camera: Camera3D
 var cam_yaw := 0.0
 var cam_pitch := -0.32
@@ -613,9 +614,9 @@ func _build_player() -> void:
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.3
-	cap.height = 0.9
+	cap.height = 1.3
 	cs.shape = cap
-	cs.position.y = 0.45
+	cs.position.y = 0.65
 	player.add_child(cs)
 	add_child(player)
 
@@ -643,7 +644,7 @@ func _build_player() -> void:
 
 	lantern = OmniLight3D.new()
 	lantern.light_color = C_LANTERN
-	lantern.position = Vector3(0, 1.1, 0)
+	lantern.position = Vector3(0, 1.6, 0)
 	lantern.shadow_enabled = true
 	lantern.omni_range = LIGHT_RANGE[0]
 	lantern.light_energy = LIGHT_ENERGY[0]
@@ -657,7 +658,7 @@ func _build_player() -> void:
 	firefly.mesh = fm
 	firefly.top_level = true
 	player.add_child(firefly)
-	firefly.global_position = player.global_position + Vector3(0, 1.1, 0)
+	firefly.global_position = player.global_position + Vector3(0, 1.6, 0)
 
 
 func _find_animation_player(node: Node) -> AnimationPlayer:
@@ -674,7 +675,7 @@ func _build_camera() -> void:
 	cam_pivot = Node3D.new()
 	add_child(cam_pivot)
 	spring = SpringArm3D.new()
-	spring.spring_length = 4.2
+	spring.spring_length = 3.6
 	spring.margin = 0.3
 	spring.add_excluded_object(player.get_rid())
 	cam_pivot.add_child(spring)
@@ -682,7 +683,17 @@ func _build_camera() -> void:
 	camera.fov = 65
 	camera.far = 600
 	spring.add_child(camera)
-	cam_pivot.global_position = player.global_position + Vector3(0, 0.8, 0)
+	cam_pivot.global_position = player.global_position + Vector3(0, 1.1, 0)
+	# Soft neutral fill so Lumen's cream shell, red stripe and map symbols read
+	# even against the warm dusk light. It sits between Lumen and the camera.
+	fill_light = OmniLight3D.new()
+	fill_light.light_color = Color(0.95, 0.96, 1.0)
+	fill_light.light_energy = 0.55
+	fill_light.omni_range = 3.2
+	fill_light.omni_attenuation = 1.5
+	fill_light.shadow_enabled = false
+	fill_light.light_specular = 0.2
+	add_child(fill_light)
 
 
 func _physics_process(delta: float) -> void:
@@ -722,8 +733,11 @@ func _process(delta: float) -> void:
 	time += delta
 	var cam_turn := Input.get_axis("cam_right", "cam_left")
 	cam_yaw += cam_turn * 2.2 * delta
-	cam_pivot.global_position = cam_pivot.global_position.lerp(player.global_position + Vector3(0, 0.8, 0), 1.0 - exp(-8.0 * delta))
+	cam_pivot.global_position = cam_pivot.global_position.lerp(player.global_position + Vector3(0, 1.1, 0), 1.0 - exp(-8.0 * delta))
 	cam_pivot.rotation = Vector3(cam_pitch, cam_yaw, 0)
+	var to_cam := camera.global_position - player.global_position
+	to_cam.y = 0
+	fill_light.global_position = player.global_position + Vector3(0, 1.0, 0) + to_cam.normalized() * 1.6 + Vector3(0, 0.6, 0)
 
 	_update_lantern(delta)
 	_update_gates()
@@ -771,7 +785,7 @@ func _update_lantern(delta: float) -> void:
 		lantern.omni_range = lerp(lantern.omni_range, float(LIGHT_RANGE[level]), 3.0 * delta)
 
 	# The firefly hovers by the lantern and, once bright, darts toward secrets.
-	var home := player.global_position + Vector3(0.35 * sin(time * 2.1), 1.2 + 0.1 * sin(time * 3.3), 0.35 * cos(time * 2.1))
+	var home := player.global_position + Vector3(0.35 * sin(time * 2.1), 1.7 + 0.1 * sin(time * 3.3), 0.35 * cos(time * 2.1))
 	if level >= 2 and not target.is_empty() and not busy:
 		var to: Vector3 = target["node"].global_position - player.global_position
 		to.y = 0
@@ -1151,13 +1165,21 @@ func _autopilot(delta: float) -> Vector3:
 
 # Turn the camera round for one portrait of Lumen at the start, then carry on.
 func _front_shot() -> void:
-	route_wait = 3.0
+	route_wait = 5.0
 	cam_yaw = PI
-	cam_pitch = -0.12
+	cam_pitch = -0.08
+	spring.spring_length = 2.1
+	for l in [hud_goal, hud_prompt, hud_message, hud_help]:
+		l.visible = false
 	await get_tree().create_timer(2.0).timeout
 	await _screenshot("lumen_front")
+	for l in [hud_goal, hud_prompt, hud_message, hud_help]:
+		l.visible = true
+	spring.spring_length = 3.6
 	cam_yaw = 0.0
 	cam_pitch = -0.32
+	await get_tree().create_timer(1.5).timeout
+	await _screenshot("lumen_behind")
 
 
 func _screenshot(name: String) -> void:
