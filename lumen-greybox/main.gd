@@ -10,8 +10,15 @@ extends Node3D
 
 const MapView := preload("res://map_view.gd")
 
-const MODEL_PATH := "res://models/robot.glb"
+const MODEL_PATH := "res://models/lumen.glb"
 const MODEL_YAW := -90.0
+# The v2 model is 1.0 tall (old one 0.91); keep Lumen the same size on screen.
+const MODEL_SCALE := 0.91
+# Animation names inside lumen.glb.
+const ANIM_IDLE := "idle"
+const ANIM_WALK := "walk"
+const ANIM_LOOK := "look_around"
+const ANIM_WAVE := "wave_goodbye_01"
 const SPEED := 4.0
 const GRAVITY := 18.0
 const SCAN_RANGE := 3.0
@@ -196,6 +203,8 @@ func _ready() -> void:
 	add_child(audio)
 	_show_message("Lumen wakes up.\n\"Survey the valley. Bring the map to the Lighthouse.\"", 5.0)
 	_update_goal()
+	if shot_dir != "":
+		_front_shot()
 
 
 # ---------------------------------------------------------------- input
@@ -615,13 +624,15 @@ func _build_player() -> void:
 	if ResourceLoader.exists(MODEL_PATH):
 		var model: Node3D = (load(MODEL_PATH) as PackedScene).instantiate()
 		model.rotation_degrees.y = MODEL_YAW
+		model.scale = Vector3.ONE * MODEL_SCALE
 		model_pivot.add_child(model)
 		anim_player = _find_animation_player(model)
 		if anim_player:
 			for n in anim_player.get_animation_list():
-				anim_player.get_animation(n).loop_mode = Animation.LOOP_LINEAR
-			if anim_player.has_animation("idle"):
-				anim_player.play("idle")
+				if n != ANIM_WAVE:
+					anim_player.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+			if anim_player.has_animation(ANIM_IDLE):
+				anim_player.play(ANIM_IDLE)
 	else:
 		var body := MeshInstance3D.new()
 		body.mesh = CapsuleMesh.new()
@@ -695,8 +706,8 @@ func _physics_process(delta: float) -> void:
 	var now_walking := dir.length() > 0.05
 	if now_walking:
 		model_pivot.rotation.y = lerp_angle(model_pivot.rotation.y, atan2(dir.x, dir.z), 12.0 * delta)
-	if anim_player and now_walking != walking and anim_player.has_animation("walk"):
-		anim_player.play("walk" if now_walking else "idle", 0.2)
+	if anim_player and now_walking != walking and anim_player.has_animation(ANIM_WALK):
+		anim_player.play(ANIM_WALK if now_walking else ANIM_IDLE, 0.2)
 		anim_player.speed_scale = 1.6 if now_walking else 1.0
 	walking = now_walking
 
@@ -820,8 +831,9 @@ func _scan(m: Dictionary) -> void:
 	# Face the marker and tilt the head: the scan.
 	var to := pos - player.global_position
 	model_pivot.rotation.y = atan2(to.x, to.z)
-	if anim_player and anim_player.has_animation("idle"):
-		anim_player.play("idle", 0.15)
+	if anim_player:
+		anim_player.speed_scale = 1.0
+		anim_player.play(ANIM_LOOK if anim_player.has_animation(ANIM_LOOK) else ANIM_IDLE, 0.15)
 	walking = false
 	hud_prompt.text = "Scanning..."
 	# Expanding brass rings around the marker.
@@ -866,6 +878,8 @@ func _scan(m: Dictionary) -> void:
 	_show_message("Mapped: %s!  (%d of 4)\nThe lantern grows brighter.%s" % [data["name"], level, extra], 4.0)
 	_update_goal()
 	await get_tree().create_timer(0.7).timeout
+	if anim_player and not walking and anim_player.has_animation(ANIM_IDLE):
+		anim_player.play(ANIM_IDLE, 0.3)
 	busy = false
 	hud_prompt.text = ""
 	if shot_dir != "":
@@ -908,8 +922,14 @@ func _start_ending() -> void:
 	scanned_regions[4] = true
 	hud_prompt.text = ""
 	hud_goal.text = ""
-	if anim_player and anim_player.has_animation("idle"):
-		anim_player.play("idle", 0.2)
+	if anim_player:
+		anim_player.speed_scale = 1.0
+		if anim_player.has_animation(ANIM_WAVE):
+			# Lumen waves to the answering light, then settles back to idle.
+			anim_player.play(ANIM_WAVE, 0.2)
+			anim_player.queue(ANIM_IDLE)
+		elif anim_player.has_animation(ANIM_IDLE):
+			anim_player.play(ANIM_IDLE, 0.2)
 	var to := TOWER_POS - player.global_position
 	model_pivot.rotation.y = atan2(to.x, to.z)
 	_show_message("Lumen places the map in the beacon...", 3.0)
@@ -1127,6 +1147,17 @@ func _autopilot(delta: float) -> Vector3:
 					get_tree().quit(1)
 		return Vector3.ZERO
 	return to.normalized()
+
+
+# Turn the camera round for one portrait of Lumen at the start, then carry on.
+func _front_shot() -> void:
+	route_wait = 3.0
+	cam_yaw = PI
+	cam_pitch = -0.12
+	await get_tree().create_timer(2.0).timeout
+	await _screenshot("lumen_front")
+	cam_yaw = 0.0
+	cam_pitch = -0.32
 
 
 func _screenshot(name: String) -> void:

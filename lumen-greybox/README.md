@@ -3,7 +3,9 @@
 A playable greybox of the whole Lumen loop from the concept doc: walk the valley, scan four
 brass survey markers, watch the lantern grow brighter and the thorns curl away, then carry the
 finished map up to the Lighthouse and light the beacon. The world is simple blocks; Lumen is the
-real Tripo model (copied from `robot-viewer/models`).
+v2 Tripo model (`models/lumen.glb`, taller egg body, lantern on a stalk; animations idle, walk,
+look_around for scanning and wave_goodbye_01 at the beacon). The first model is kept in
+`models/old-lumen-v1/` (Godot ignores that folder).
 
 ## Play it
 
