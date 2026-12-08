@@ -46,6 +46,22 @@ const C_BRASS := Color(0.86, 0.6, 0.24)
 const C_THORN := Color(0.2, 0.08, 0.17)
 const C_LANTERN := Color(1.0, 0.68, 0.32)
 
+# Tripo world models. Each one is 1.0 tall and centred on its origin.
+const M_POST := "res://models/world/survey_post.glb"
+const M_LIGHTHOUSE := "res://models/world/lighthouse.glb"
+const M_TREE := "res://models/world/tree.glb"
+const M_ARCH := "res://models/world/ruined_arch.glb"
+const POST_HEIGHT := 1.3
+const LIGHTHOUSE_HEIGHT := 12.3   # puts the lantern room at about 10.5 m
+# Decorative ruined arches: position, yaw (degrees), height, span (width).
+# The model's opening faces its own X axis, so yaw 90 makes it span east-west.
+const ARCHES := [
+	[Vector3(0, 0, -5.3), 90.0, 7.0, 11.0],     # over the Alcove exit
+	[Vector3(0, 0, -16.6), 90.0, 7.0, 11.0],    # Old Square entrance
+	[Vector3(-4.5, 0, -39.3), 90.0, 6.0, 6.5],  # Old Square, against the back wall
+	[Vector3(11.2, 0, -27.2), 0.0, 5.5, 5.0],  # Old Square, against the east wall
+]
+
 # Walkable floors: x0, x1, z0, z1, top height, colour, map region.
 # Regions: 0 Alcove, 1 Old Square, 2 Archive, 3 Glowcap Caves, 4 Lighthouse.
 const FLOORS := [
@@ -178,6 +194,7 @@ var answer_beam: MeshInstance3D
 # Autoplay test state
 var autoplay := false
 var shot_dir := ""
+var gallery_dir := ""
 var route_i := 0
 var route_timer := 0.0
 var route_wait := 0.0
@@ -187,6 +204,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--autoplay":
 			autoplay = true
+		elif arg.begins_with("--gallery="):
+			gallery_dir = arg.substr(10)
 		elif arg.begins_with("--shots="):
 			shot_dir = arg.substr(8)
 			autoplay = true
@@ -206,6 +225,8 @@ func _ready() -> void:
 	_update_goal()
 	if shot_dir != "":
 		_front_shot()
+	if gallery_dir != "":
+		_gallery()
 
 
 # ---------------------------------------------------------------- input
@@ -256,6 +277,79 @@ func _mat(color: Color, emission := Color.BLACK, energy := 0.0) -> StandardMater
 		m.emission = emission
 		m.emission_energy_multiplier = energy
 	return m
+
+
+# Subtle procedural texture for floors, ramps and walls, in the same colour.
+# kind: "grass", "cobble" or "stone". World triplanar, so neighbouring blocks line up.
+var _tex_cache := {}
+
+func _noise_tex(kind: String) -> NoiseTexture2D:
+	if _tex_cache.has(kind):
+		return _tex_cache[kind]
+	var n := FastNoiseLite.new()
+	var grad := Gradient.new()
+	match kind:
+		"cobble":
+			n.noise_type = FastNoiseLite.TYPE_CELLULAR
+			n.frequency = 0.06
+			n.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+			grad.set_color(0, Color(0.68, 0.68, 0.68))
+			grad.set_color(1, Color(1, 1, 1))
+			grad.set_offset(1, 0.35)
+		"stone":
+			n.noise_type = FastNoiseLite.TYPE_SIMPLEX
+			n.frequency = 0.02
+			n.fractal_octaves = 5
+			grad.set_color(0, Color(0.7, 0.7, 0.72))
+			grad.set_color(1, Color(1, 1, 1))
+		_:
+			n.noise_type = FastNoiseLite.TYPE_SIMPLEX
+			n.frequency = 0.03
+			n.fractal_octaves = 4
+			grad.set_color(0, Color(0.76, 0.82, 0.72))
+			grad.set_color(1, Color(1, 1, 0.95))
+	var t := NoiseTexture2D.new()
+	t.width = 512
+	t.height = 512
+	t.seamless = true
+	t.noise = n
+	t.color_ramp = grad
+	_tex_cache[kind] = t
+	return t
+
+
+func _tex_mat(color: Color, kind: String, scale := 0.25) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color.lightened(0.12)
+	m.albedo_texture = _noise_tex(kind)
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE * scale
+	m.roughness = 0.95
+	return m
+
+
+func _surface_mat(color: Color) -> StandardMaterial3D:
+	if color == C_SQUARE or color == C_ARCHIVE:
+		return _tex_mat(color, "cobble", 0.35)
+	if color == C_CLIFF or color == C_CAVE_WALL or color == C_CAVE:
+		return _tex_mat(color, "stone", 0.18)
+	return _tex_mat(color, "grass", 0.2)
+
+
+# Load a Tripo model, scaled to a height (and optionally a different width along its Z),
+# with its base sitting on y = 0 of the returned node.
+func _model(path: String, pos: Vector3, height: float, yaw_deg := 0.0, span := -1.0) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation_degrees.y = yaw_deg
+	add_child(root)
+	var m: Node3D = load(path).instantiate()
+	var sz := span / 0.98 if span > 0.0 else height
+	m.scale = Vector3(height, height, sz)
+	m.position.y = height * 0.5
+	root.add_child(m)
+	return root
 
 
 func _box(size: Vector3, pos: Vector3, mat: Material, solid := true, parent: Node = self) -> Node3D:
@@ -357,20 +451,20 @@ func _apply_sky(stage: int, seconds := 3.0) -> void:
 
 func _build_world() -> void:
 	# A wide valley floor below everything, so the view never ends in a void.
-	_box(Vector3(400, 1, 400), Vector3(0, -1.5, -60), _mat(Color(0.16, 0.24, 0.2)), false)
+	_box(Vector3(400, 1, 400), Vector3(0, -1.5, -60), _tex_mat(Color(0.16, 0.24, 0.2), "grass", 0.08), false)
 	for f in FLOORS:
 		var w: float = f[1] - f[0]
 		var d: float = f[3] - f[2]
 		var top: float = f[4]
-		_box(Vector3(w + 0.05, 1, d + 0.05), Vector3((f[0] + f[1]) / 2.0, top - 0.5, (f[2] + f[3]) / 2.0), _mat(f[5]))
+		_box(Vector3(w + 0.05, 1, d + 0.05), Vector3((f[0] + f[1]) / 2.0, top - 0.5, (f[2] + f[3]) / 2.0), _surface_mat(f[5]))
 	for r in RAMPS:
-		_build_ramp(r[0], r[1], r[2], _mat(r[3]))
+		_build_ramp(r[0], r[1], r[2], _surface_mat(r[3]))
 	for w in WALLS:
 		var a: Vector2 = w[0]
 		var b: Vector2 = w[1]
 		var h: float = w[3]
 		var size := Vector3(abs(b.x - a.x) + 1.0, h, abs(b.y - a.y) + 1.0)
-		_box(size, Vector3((a.x + b.x) / 2.0, w[2] + h / 2.0, (a.y + b.y) / 2.0), _mat(w[4]))
+		_box(size, Vector3((a.x + b.x) / 2.0, w[2] + h / 2.0, (a.y + b.y) / 2.0), _surface_mat(w[4]))
 	_build_props()
 	_build_markers()
 	_build_gates()
@@ -406,12 +500,27 @@ func _build_ramp(a: Vector3, b: Vector3, width: float, mat: Material) -> void:
 	add_child(body)
 
 
+var _tree_rng := RandomNumberGenerator.new()
+
 func _tree(x: float, z: float, base := 0.0, s := 1.0) -> void:
-	_cylinder(0.3 * s, 2.4 * s, Vector3(x, base + 1.2 * s, z), _mat(Color(0.3, 0.22, 0.16)))
-	_sphere(1.4 * s, Vector3(x, base + 3.0 * s, z), _mat(Color(0.2, 0.36, 0.28)), 0.9)
+	# Invisible trunk collider, then the Tripo tree with a little random size and turn.
+	var body := StaticBody3D.new()
+	body.position = Vector3(x, base + 1.2 * s, z)
+	var shape := CollisionShape3D.new()
+	var cs := CylinderShape3D.new()
+	cs.radius = 0.3 * s
+	cs.height = 2.4 * s
+	shape.shape = cs
+	body.add_child(shape)
+	add_child(body)
+	var h := 4.8 * s * _tree_rng.randf_range(0.88, 1.12)
+	_model(M_TREE, Vector3(x, base, z), h, _tree_rng.randf_range(-180.0, 180.0))
 
 
 func _build_props() -> void:
+	_tree_rng.seed = 11
+	for a in ARCHES:
+		_model(M_ARCH, a[0], a[2], a[1], a[3])
 	# The charging alcove Lumen wakes up in.
 	_box(Vector3(3, 3, 1), Vector3(0, 1.5, 5.3), _mat(Color(0.55, 0.5, 0.42)))
 	_box(Vector3(2.2, 2.2, 0.2), Vector3(0, 1.4, 4.75), _mat(C_BRASS, C_BRASS, 0.3), false)
@@ -455,26 +564,33 @@ func _build_markers() -> void:
 		cs.position.y = 0.6
 		post.add_child(cs)
 		root.add_child(post)
-		var post_mesh := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.1
-		cm.bottom_radius = 0.18
-		cm.height = 1.0
-		cm.material = _mat(Color(0.4, 0.32, 0.22))
-		post_mesh.mesh = cm
-		post_mesh.position.y = 0.5
-		root.add_child(post_mesh)
+		# The Tripo post, dial turned toward where Lumen walks up to scan it.
+		var face := _marker_approach(markers.size()) - pos
+		var post_model: Node3D = load(M_POST).instantiate()
+		post_model.scale = Vector3.ONE * POST_HEIGHT
+		post_model.position.y = POST_HEIGHT * 0.5
+		post_model.rotation.y = atan2(-face.z, face.x)
+		root.add_child(post_model)
+		# Glowing brass ring on the ground and a small glowing knob on the cap:
+		# bright and pulsing until scanned, dim afterwards.
 		var mat := _mat(C_BRASS, C_LANTERN, 1.6)
 		var disc := MeshInstance3D.new()
-		var dm := CylinderMesh.new()
-		dm.top_radius = 0.38
-		dm.bottom_radius = 0.38
-		dm.height = 0.1
-		dm.material = mat
-		disc.mesh = dm
-		disc.position.y = 1.05
-		disc.rotation_degrees.x = 60
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.42
+		tm.outer_radius = 0.5
+		tm.material = mat
+		disc.mesh = tm
+		disc.scale = Vector3(1, 0.4, 1)
+		disc.position.y = 0.03
 		root.add_child(disc)
+		var knob := MeshInstance3D.new()
+		var km := SphereMesh.new()
+		km.radius = 0.06
+		km.height = 0.12
+		km.material = mat
+		knob.mesh = km
+		knob.position.y = POST_HEIGHT + 0.03
+		root.add_child(knob)
 		var light := OmniLight3D.new()
 		light.light_color = C_LANTERN
 		light.omni_range = 3.0
@@ -482,6 +598,17 @@ func _build_markers() -> void:
 		light.position.y = 1.3
 		root.add_child(light)
 		markers.append({"node": root, "disc": disc, "light": light, "mat": mat, "scanned": false, "data": data})
+
+
+# Where the autoplay route stands to scan marker i (falls back to straight ahead).
+func _marker_approach(i: int) -> Vector3:
+	var n := 0
+	for step in ROUTE:
+		if step[2] == "scan":
+			if n == i:
+				return Vector3(step[0], 0, step[1])
+			n += 1
+	return MARKERS[i]["pos"] + Vector3(0, 0, 2)
 
 
 func _build_gates() -> void:
@@ -544,9 +671,17 @@ func _build_glowcaps() -> void:
 
 
 func _build_lighthouse() -> void:
-	_cylinder(1.6, 9.0, TOWER_POS + Vector3(0, 4.5, 0), _mat(Color(0.85, 0.82, 0.74)))
-	_cylinder(2.0, 0.4, TOWER_POS + Vector3(0, 9.2, 0), _mat(Color(0.4, 0.32, 0.22)), false)
-	_sphere(0.9, TOWER_POS + Vector3(0, 10.0, 0), _mat(Color(0.9, 0.85, 0.7)))
+	# Collision for the tower body; the Tripo lighthouse is the visual.
+	var body := StaticBody3D.new()
+	body.position = TOWER_POS + Vector3(0, 4.5, 0)
+	var shape := CollisionShape3D.new()
+	var cs := CylinderShape3D.new()
+	cs.radius = 1.9
+	cs.height = 9.0
+	shape.shape = cs
+	body.add_child(shape)
+	add_child(body)
+	_model(M_LIGHTHOUSE, TOWER_POS, LIGHTHOUSE_HEIGHT, 0.0)
 	# The cradle where Lumen places the map.
 	_cylinder(1.2, 0.2, BEACON_PAD + Vector3(0, 0.1, 0), _mat(C_BRASS, C_LANTERN, 0.6), false)
 	beacon_light = OmniLight3D.new()
@@ -1180,6 +1315,57 @@ func _front_shot() -> void:
 	cam_pitch = -0.32
 	await get_tree().create_timer(1.5).timeout
 	await _screenshot("lumen_behind")
+
+
+# Posed screenshots of the world for reviews: run windowed with -- --gallery=/some/folder
+func _gallery() -> void:
+	busy = true
+	for l in [hud_goal, hud_prompt, hud_message, hud_help]:
+		l.visible = false
+	var cam := Camera3D.new()
+	cam.fov = 60
+	cam.far = 600
+	add_child(cam)
+	cam.current = true
+	# [name, camera, look at, Lumen position, Lumen faces]
+	var shots := [
+		["world_alcove", Vector3(3.4, 2.0, 5.0), Vector3(-0.6, 2.2, -8), Vector3(0, 0.2, 1.5), Vector3(0, 0, -6)],
+		["world_survey_post", Vector3(0.2, 1.25, -8.3), Vector3(-1.8, 0.85, -10.5), Vector3(0.1, 0.2, -10.6), Vector3(-1.8, 0, -10.5)],
+		["world_old_square", Vector3(1.5, 2.6, -18.5), Vector3(-1, 1.6, -34), Vector3(-1.5, 0.2, -23), Vector3(0, 0, -28)],
+	]
+	for sh in shots:
+		player.global_position = sh[3]
+		var to: Vector3 = sh[4] - sh[3]
+		model_pivot.rotation.y = atan2(to.x, to.z)
+		cam.look_at_from_position(sh[1], sh[2])
+		await get_tree().create_timer(1.0).timeout
+		await _shot_to(gallery_dir, sh[0])
+	# The Lighthouse at the ending: night sky, beacon lit, the answering light on.
+	level = 4
+	_apply_sky(4, 0.01)
+	for m in markers:
+		m["mat"].emission_energy_multiplier = 0.35
+		m["light"].light_energy = 0.25
+	player.global_position = BEACON_PAD + Vector3(0, 0.2, 0)
+	var tt := TOWER_POS - BEACON_PAD
+	model_pivot.rotation.y = atan2(tt.x, tt.z)
+	beam.visible = true
+	beam.scale = Vector3.ONE
+	beacon_light.light_energy = 9.0
+	answer_orb.visible = true
+	answer_beam.visible = true
+	answer_light.light_energy = 6.0
+	_spawn_fireflies(BEACON_PAD + Vector3(0, 1.0, 0), 60, 8.0, 6.0)
+	cam.look_at_from_position(Vector3(15, 9.0, -46), Vector3(1, 12, -63))
+	await get_tree().create_timer(3.0).timeout
+	await _shot_to(gallery_dir, "world_lighthouse_ending")
+	print("GALLERY OK")
+	get_tree().quit(0)
+
+
+func _shot_to(dir: String, name: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(dir.path_join(name + ".png"))
 
 
 func _screenshot(name: String) -> void:
