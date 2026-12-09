@@ -139,7 +139,90 @@ static func particles(parent: Node3D, color: Color, amount: int, lifetime: float
 static func toon_materials(root: Node) -> Array[ShaderMaterial]:
 	var out: Array[ShaderMaterial] = []
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		var m: Material = mi.material_override
-		if m is ShaderMaterial and (m as ShaderMaterial).shader == TOON and not out.has(m):
-			out.append(m)
+		var list: Array = [mi.material_override]
+		if mi.mesh:
+			for s in mi.mesh.get_surface_count():
+				list.append(mi.get_surface_override_material(s))
+		for m in list:
+			if m is ShaderMaterial and (m as ShaderMaterial).shader == TOON and not out.has(m):
+				out.append(m)
 	return out
+
+
+# ---------------------------------------------------------------- real models
+
+static var _aabbs := {}
+
+
+## Size of a model file in its own units (Tripo props sit on y = 0, centred).
+static func model_aabb(model_name: String) -> AABB:
+	if _aabbs.has(model_name):
+		return _aabbs[model_name]
+	var s: Node3D = (load("res://models/%s.glb" % model_name) as PackedScene).instantiate()
+	var box := AABB()
+	var first := true
+	for mi in s.find_children("*", "MeshInstance3D", true, false):
+		var t := Transform3D()
+		var p: Node = mi
+		while p != null and p != s:
+			if p is Node3D:
+				t = (p as Node3D).transform * t
+			p = p.get_parent()
+		var a: AABB = t * (mi as MeshInstance3D).get_aabb()
+		box = a if first else box.merge(a)
+		first = false
+	s.free()
+	_aabbs[model_name] = box
+	return box
+
+
+## Places a model with an explicit scale (world metres per model unit, per
+## axis) and gives every surface the toon shader with its own texture.
+## frozen = 1: drained of colour until a machine's flood reaches it.
+static func model(parent: Node3D, model_name: String, scale: Vector3, pos := Vector3.ZERO, yaw_deg := 0.0, frozen := 1.0) -> Node3D:
+	var m: Node3D = (load("res://models/%s.glb" % model_name) as PackedScene).instantiate()
+	m.name = "Model_" + model_name
+	m.position = pos
+	m.rotation_degrees.y = yaw_deg
+	m.scale = scale
+	parent.add_child(m)
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = mi.mesh
+		for s in mesh.get_surface_count():
+			var src := mesh.surface_get_material(s)
+			var tm := toon(Color.WHITE, frozen)
+			tm.set_shader_parameter("grain", 0.05)
+			tm.set_shader_parameter("rim_strength", 0.18)
+			if src is BaseMaterial3D and src.albedo_texture:
+				tm.set_shader_parameter("albedo_tex", src.albedo_texture)
+				tm.set_shader_parameter("use_tex", true)
+			if mesh.get_surface_count() == 1:
+				mi.material_override = tm
+			else:
+				mi.set_surface_override_material(s, tm)
+	return m
+
+
+## Uniform scale so the model is `height` metres tall.
+static func model_h(parent: Node3D, model_name: String, height: float, pos := Vector3.ZERO, yaw_deg := 0.0, frozen := 1.0) -> Node3D:
+	var a := model_aabb(model_name)
+	return model(parent, model_name, Vector3.ONE * (height / maxf(a.size.y, 0.001)), pos, yaw_deg, frozen)
+
+
+## Stretch to an exact box (x, y, z in the model's own axes, metres).
+static func model_box(parent: Node3D, model_name: String, size: Vector3, pos := Vector3.ZERO, yaw_deg := 0.0, frozen := 1.0) -> Node3D:
+	var a := model_aabb(model_name)
+	return model(parent, model_name, size / a.size, pos, yaw_deg, frozen)
+
+
+static func box_shape(size: Vector3) -> BoxShape3D:
+	var s := BoxShape3D.new()
+	s.size = size
+	return s
+
+
+static func cyl_shape(radius: float, height: float) -> CylinderShape3D:
+	var s := CylinderShape3D.new()
+	s.radius = radius
+	s.height = height
+	return s

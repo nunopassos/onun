@@ -22,6 +22,10 @@ uniform float flash = 0.0;
 uniform vec4 rim_color : source_color = vec4(0.35, 0.8, 0.85, 1.0);
 uniform float rim_strength = 0.35;
 uniform float grain = 0.08;
+// big soft patches of darker dirt and pale sand (used on the ground)
+uniform float patch_amount = 0.0;
+uniform vec4 patch_color : source_color = vec4(0.6, 0.42, 0.3, 1.0);
+uniform vec4 patch_color2 : source_color = vec4(0.88, 0.76, 0.56, 1.0);
 
 varying vec3 wpos;
 
@@ -40,13 +44,19 @@ float vnoise(vec2 p) {
 	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+// Isotropic in the ground plane (so the flood edge doesn't streak on flat ground).
+float edge_noise(vec3 p) {
+	return vnoise(p.xz * 0.85 + vec2(p.y * 0.6, -p.y * 0.4)) * 0.6
+			+ vnoise(p.xz * 2.1 + vec2(13.7 - p.y * 0.9, 5.3 + p.y * 0.7)) * 0.4;
+}
+
 // 1 inside the flood sphere, 0 outside, with a ragged painterly edge.
 float flood_mask(vec4 f, vec3 p, float n, inout float edge) {
 	if (f.w <= 0.01) {
 		return 0.0;
 	}
 	float d = distance(p, f.xyz) + (n - 0.5) * 1.4;
-	float e = 1.0 - smoothstep(0.0, 0.25, abs(d - f.w + 0.3));
+	float e = 1.0 - smoothstep(0.0, 0.4, abs(d - f.w + 0.35));
 	edge = max(edge, e * smoothstep(0.3, 1.2, f.w));
 	return 1.0 - smoothstep(f.w - 0.9, f.w, d);
 }
@@ -64,12 +74,19 @@ void fragment() {
 	float n = vnoise(wpos.xz * vec2(1.1, 0.7) + wpos.y * 0.9) * 0.65
 			+ vnoise(wpos.zy * 2.7 + wpos.x * 1.3) * 0.35;
 	c *= 1.0 + (n - 0.5) * grain * 2.0;
+	if (patch_amount > 0.0) {
+		float pa = vnoise(wpos.xz * 0.11) * 0.7 + vnoise(wpos.xz * 0.37 + 9.1) * 0.3;
+		float pb = vnoise(wpos.xz * 0.16 + 31.0);
+		c = mix(c, patch_color.rgb * (0.9 + n * 0.2), smoothstep(0.5, 0.72, pa) * patch_amount);
+		c = mix(c, patch_color2.rgb * (0.9 + n * 0.2), smoothstep(0.62, 0.8, pb) * patch_amount * 0.8);
+	}
 
+	float en = edge_noise(wpos);
 	float edge = 0.0;
-	float fm = flood_mask(flood0, wpos, n, edge);
-	fm = max(fm, flood_mask(flood1, wpos, n, edge));
-	fm = max(fm, flood_mask(flood2, wpos, n, edge));
-	fm = max(fm, flood_mask(flood3, wpos, n, edge));
+	float fm = flood_mask(flood0, wpos, en, edge);
+	fm = max(fm, flood_mask(flood1, wpos, en, edge));
+	fm = max(fm, flood_mask(flood2, wpos, en, edge));
+	fm = max(fm, flood_mask(flood3, wpos, en, edge));
 	float fz = frozen * (1.0 - fm);
 
 	float l = dot(c, vec3(0.299, 0.587, 0.114));

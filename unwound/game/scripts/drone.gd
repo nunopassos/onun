@@ -99,35 +99,20 @@ func _ready() -> void:
 
 
 func _build_visual() -> void:
-	var white := B.toon(Color(0.88, 0.9, 0.94), 0.0)
-	white.set_shader_parameter("rim_color", Color(0.7, 0.85, 1.0))
-	white.set_shader_parameter("rim_strength", 0.5)
-	var dark := B.toon(Color(0.12, 0.13, 0.17), 0.0)
+	# the diving-bell drone model faces +X; the drone's front is -Z
+	var m := B.model_h(visual, "drone", 1.3, Vector3(0, -0.65, 0), 90.0, 0.0)
+	for mat in B.toon_materials(m):
+		mat.set_shader_parameter("rim_color", Color(0.7, 0.85, 1.0))
+		mat.set_shader_parameter("rim_strength", 0.45)
 	var red := B.toon(Color(0.85, 0.1, 0.12), 0.0)
 	red.set_shader_parameter("glow", Color(1.0, 0.15, 0.1))
 	red.set_shader_parameter("glow_energy", 3.0)
-	var body := B.sphere(visual, 0.55, Vector3.ZERO, white)
-	body.scale = Vector3(1.0, 0.55, 1.25)
-	B.cyl(visual, 0.42, 0.18, Vector3(0, -0.32, 0), dark)
-	B.box(visual, Vector3(1.9, 0.08, 0.18), Vector3(0, 0.05, 0), dark, false)
-	B.box(visual, Vector3(0.18, 0.08, 1.9), Vector3(0, 0.05, 0), dark, false)
-	for p in [Vector3(0.95, 0.1, 0), Vector3(-0.95, 0.1, 0), Vector3(0, 0.1, 0.95), Vector3(0, 0.1, -0.95)]:
-		var rotor := Node3D.new()
-		rotor.position = p
-		visual.add_child(rotor)
-		B.cyl(rotor, 0.42, 0.03, Vector3.ZERO, white)
-		B.box(rotor, Vector3(0.8, 0.02, 0.07), Vector3(0, 0.03, 0), dark, false)
-		rotors.append(rotor)
-	# a red "eye" strip so you can read where it faces
-	B.box(visual, Vector3(0.5, 0.08, 0.05), Vector3(0, 0.0, -0.68), red, false)
-	# capital insignia: a little brass sun
-	var brass := B.toon(Color(0.95, 0.75, 0.35), 0.0)
-	B.cyl(visual, 0.16, 0.03, Vector3(0, 0.3, 0), brass)
+	B.sphere(visual, 0.07, Vector3(0, 0.55, 0), red)
 	var red_light := OmniLight3D.new()
 	red_light.light_color = Color(1.0, 0.2, 0.15)
 	red_light.light_energy = 0.8
 	red_light.omni_range = 2.5
-	red_light.position = Vector3(0, 0, -0.8)
+	red_light.position = Vector3(0, 0.1, -1.2)
 	visual.add_child(red_light)
 
 

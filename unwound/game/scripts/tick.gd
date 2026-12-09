@@ -11,6 +11,7 @@ var player: CharacterBody3D
 var rig: Node3D
 var anim: AnimationPlayer
 var walk_speed := 1.0
+var run_speed := 2.4
 var anim_name := ""
 var greeting := 0.0
 var _vel := Vector3.ZERO
@@ -20,6 +21,7 @@ func _ready() -> void:
 	var c := CharLoader.load_character("res://models/tick.glb", HEIGHT, self)
 	anim = c["anim"]
 	walk_speed = c["walk_speed"]
+	run_speed = c["run_speed"]
 	_play("idle")
 
 
@@ -89,8 +91,12 @@ func _physics_process(delta: float) -> void:
 	var spd := _vel.length()
 	if spd > 0.4:
 		rotation.y = lerp_angle(rotation.y, atan2(_vel.x, _vel.z), 1.0 - exp(-14.0 * delta))
-		_play("walk", 0.1)
-		anim.speed_scale = clampf(spd / (walk_speed * lerpf(1.0, 1.8, clampf(spd / 8.0, 0.0, 1.0))), 0.6, 4.0)
+		if spd > 2.6:
+			_play("run", 0.1)
+			anim.speed_scale = clampf(spd / run_speed, 0.8, 2.2)
+		else:
+			_play("walk", 0.12)
+			anim.speed_scale = clampf(spd / walk_speed, 0.6, 3.0)
 	else:
 		_play("idle")
 		anim.speed_scale = 1.0

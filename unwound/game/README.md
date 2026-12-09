@@ -46,7 +46,24 @@ Checkpoints: the start, the lamp robot's lane, the top of the dock.
 `--capture` also saves `shots/gameplay_01..10.jpg`. The AVI (MJPEG, ~65 MB)
 is not committed; VLC plays it.
 
-## Layout (for the art pass)
+## Art
+
+All the art is Tripo models in `models/` (dequantized from the meshopt
+originals kept in `models/raw/`, which Godot ignores). Tripo props are 1 unit
+at their largest side and face +X; `scripts/build.gd` places them with
+`model()`, `model_h()` (by height) or `model_box()` (stretched to a box) and
+gives them the toon shader with their own texture, frozen until a flood
+reaches them. Collisions stay simple boxes/cylinders. Characters: Juno uses
+idle/walk/run, jump (take-off, hang, landing dip), a slice of lift_heavy to
+crank (she steps beside the key so her hands close on it),
+victory_celebration on the train at the end and scared_01 when caught. Tick
+uses idle/walk/run/greet_04. Root motion is stripped in `scripts/character.gd`.
+
+Tools (run with `-s`): `tools/views.gd` renders every model from four sides
+into `shots/views/`; `tools/poses.gd` renders Juno's gameplay poses;
+`tools/probe.gd` prints sizes and clip lists.
+
+## Layout
 
 - `main.tscn` places every interactive prop as its own node: `LampRobot`,
   `CargoLift`, `Crane`, `Drone`, `Persistence`, `Checkpoint0-2`, and `Town`

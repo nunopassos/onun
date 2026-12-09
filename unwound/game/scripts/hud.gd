@@ -210,11 +210,11 @@ func hide_controls_soon() -> void:
 func _build_end_panel() -> void:
 	end_panel = PanelContainer.new()
 	end_panel.add_theme_stylebox_override("panel", _panel_style())
-	end_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	end_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	end_panel.offset_left = -300
 	end_panel.offset_right = 300
-	end_panel.offset_top = -110
-	end_panel.offset_bottom = 110
+	end_panel.offset_top = -250
+	end_panel.offset_bottom = -40
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 16)
 	end_panel.add_child(vb)

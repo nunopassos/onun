@@ -257,10 +257,16 @@ func _update_winding(delta: float) -> void:
 		m.begin_wind()
 		player.locked = true
 		player.velocity = Vector3(0, player.velocity.y, 0)
-		player.face(m.key_point())
-		player.set_crank_pose(true)
+		player.set_crank_pose(true, m.key_grip(), m.key_axis())
 		hud.set_meter(0.0, true)
 		return
+	if not _cam_override:
+		# frame the crank: swing the camera round to look past Juno at the key,
+		# from the open side of the machine (the key's axis points away from it)
+		var ax: Vector3 = winding.key_axis()
+		var want_yaw := atan2(ax.x, ax.z) + 0.55
+		rig.yaw = lerp_angle(rig.yaw, want_yaw, 1.0 - exp(-4.0 * delta))
+		rig.pitch = lerpf(rig.pitch, -0.32, 1.0 - exp(-4.0 * delta))
 	if held and winding.state == "cranking":
 		if winding.crank(delta):
 			_end_wind("jam")
@@ -356,10 +362,11 @@ func _on_caught() -> void:
 	if autoplay:
 		_fail("the Lamplighter caught Juno at %s" % str(player.global_position))
 		return
-	_respawn("Caught by the Lamplighter!", C_RED)
+	player.play_scared()
+	_respawn("Caught by the Lamplighter!", C_RED, 0.9)
 
 
-func _respawn(msg: String, color: Color) -> void:
+func _respawn(msg: String, color: Color, linger := 0.0) -> void:
 	respawning = true
 	if winding:
 		winding.cancel_wind()
@@ -367,11 +374,14 @@ func _respawn(msg: String, color: Color) -> void:
 		player.set_crank_pose(false)
 	player.locked = true
 	hud.show_toast(msg, color, 1.6)
+	if linger > 0.0:
+		await get_tree().create_timer(linger).timeout
 	var tw := create_tween()
 	tw.tween_property(hud.fade_rect, "color:a", 1.0, 0.35)
 	await tw.finished
 	player.teleport(checkpoints[checkpoint].spawn_point(), checkpoints[checkpoint].rotation.y)
 	rig.yaw = checkpoints[checkpoint].rotation.y + PI
+	player.clear_pose()
 	tick.snap_to_player()
 	drone.after_catch()
 	await get_tree().create_timer(0.25).timeout
@@ -391,9 +401,20 @@ func _check_goal() -> void:
 func _win() -> void:
 	ended = true
 	player.locked = true
-	player.visible = false
-	tick.visible = false
 	drone.enabled = false
+	# Juno and Tick hop onto the back of the Persistence and celebrate as it leaves
+	player.set_physics_process(false)
+	tick.set_physics_process(false)
+	player.reparent(train)
+	tick.reparent(train)
+	player.position = train.ride_point()
+	tick.position = train.ride_point() + Vector3(0.0, 0, 0.75)
+	player.visual.rotation.y = 0.0
+	tick.rotation.y = -0.5
+	player.reset_physics_interpolation()
+	tick.reset_physics_interpolation()
+	player.play_victory()
+	tick.greet()
 	train.depart()
 	hud.prompt.text = ""
 	hud.objective.text = ""
@@ -405,7 +426,8 @@ func _win() -> void:
 	if autoplay:
 		await get_tree().create_timer(1.2).timeout
 		if shots:
-			await _shot("8_ending")
+			var pp := player.global_position
+			await _free_cam_shot("8_ending", pp + Vector3(3.5, 1.4, 6.5), pp + Vector3(-2.2, 1.4, 0), 0.0)
 		if perfects < (1 if alt_route else 2):
 			_fail("expected Perfect winds on the lamp robot and the lift, got %d" % perfects)
 			return
@@ -633,7 +655,7 @@ func _free_cam_shot(n: String, from: Vector3, at: Vector3, settle := 0.15) -> vo
 func _overview_shot() -> void:
 	hud.controls.visible = false
 	player.locked = true
-	await _free_cam_shot("1_overview", Vector3(20, 19, 25), Vector3(-1.5, 0.5, 0.0), 0.8)
+	await _free_cam_shot("1_overview", Vector3(4.0, 17.0, 32.0), Vector3(-1.0, 0.0, 5.0), 0.8)
 	player.locked = false
 
 
@@ -651,7 +673,7 @@ func _crank_shots() -> void:
 	while winding == null or winding.fill < 0.62:
 		await get_tree().physics_frame
 	var p := player.global_position
-	await _free_cam_shot("3_cranking_meter", Vector3(p.x - 3.4, 3.9, 14.45), Vector3(p.x + 0.7, 0.45, 14.5), 0.0)
+	await _free_cam_shot("3_cranking_meter", Vector3(p.x - 0.9, 2.1, p.z + 3.1), Vector3(p.x + 0.35, 0.95, p.z - 0.2), 0.0)
 
 
 func _flood_shot() -> void:

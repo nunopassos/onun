@@ -6,6 +6,10 @@ extends "res://scripts/machine.gd"
 const SWING_SPEED := deg_to_rad(110.0)
 const PLANK_OFFSET := Vector3(3.0, -0.15, -3.2)  # plank centre from the pivot when it bridges the gap
 const PLANK_SIZE := Vector3(1.6, 0.3, 6.6)
+const SCALE := 6.5          # crane model: metres per model unit
+const BASE_Z := 0.14        # model's base centre (model units)
+const HOOK_Y := 0.38        # model's hook height (model units)
+const KEY_Y := 0.72         # Juno's hand height in the crank pose
 
 @export var lever_offset := Vector3(7.2, 0.0, 4.4)
 
@@ -30,21 +34,22 @@ func _build_visual() -> void:
 	var plankc := toon(Color(0.6, 0.38, 0.2))
 	var red := toon(Color(0.75, 0.22, 0.18))
 	var brass := toon(Color(0.86, 0.64, 0.28))
-	B.cyl(visual, 0.6, 0.4, Vector3(0, 0.2, 0), iron, true)
+	B.collider(visual, B.cyl_shape(0.95, 2.4), Vector3(0, 1.2, 0))
 	arm = Node3D.new()
 	arm.name = "Arm"
 	visual.add_child(arm)
-	B.cyl(arm, 0.18, 4.4, Vector3(0, 2.4, 0), yellow)
-	B.box(arm, Vector3(0.7, 0.7, 0.7), Vector3(0, 0.75, 0), yellow, false)
+	# the crane model: its boom points along -Z, its base centre sits at
+	# z = BASE_Z; turn it so the boom reaches over the plank
 	var off := Vector3(PLANK_OFFSET.x, 0, PLANK_OFFSET.z)
-	var boom := B.box(arm, Vector3(0.25, 0.25, off.length() + 0.6), off * 0.5 + Vector3(0, 4.5, 0), yellow, false)
-	boom.look_at_from_position(boom.position, off + Vector3(0, 4.5, 0), Vector3.UP)
-	B.box(arm, Vector3(0.8, 0.6, 0.8), -off.normalized() * 1.0 + Vector3(0, 4.4, 0), iron, false)
-	var tip := off + Vector3(0, 4.5, 0)
+	var yaw := atan2(-off.x, -off.z)
+	var base := Vector3(0, 0, -BASE_Z * SCALE).rotated(Vector3.UP, yaw)
+	B.model(arm, "crane", Vector3.ONE * SCALE, base, rad_to_deg(yaw))
+	# hoist cables from the hook down to the plank ends
+	var hook := off.normalized() * (off.length() - 0.2) + Vector3(0, HOOK_Y * SCALE, 0)
 	for s in [-1.0, 1.0]:
 		var end := off + Vector3(0, 0.3, s * 2.9)
-		var c := B.cyl(arm, 0.025, (end - tip).length(), (tip + end) * 0.5, iron)
-		c.look_at_from_position((tip + end) * 0.5, end, Vector3.RIGHT)
+		var c := B.cyl(arm, 0.025, (end - hook).length(), (hook + end) * 0.5, iron)
+		c.look_at_from_position((hook + end) * 0.5, end, Vector3.UP)
 		c.rotate_object_local(Vector3.RIGHT, PI * 0.5)
 	plank = AnimatableBody3D.new()
 	plank.name = "Plank"
@@ -67,7 +72,7 @@ func _build_visual() -> void:
 	lever.position = lever_offset
 	visual.add_child(lever)
 	B.box(lever, Vector3(0.7, 1.0, 0.5), Vector3(0, 0.5, 0), yellow, true)
-	B.cyl(lever, 0.14, 0.1, Vector3(0, 0.45, -0.27), brass).rotation_degrees.x = 90
+	B.cyl(lever, 0.14, 0.1, Vector3(0, KEY_Y, -0.27), brass).rotation_degrees.x = 90
 	lever_handle = B.box(lever, Vector3(0.08, 0.7, 0.08), Vector3(0.2, 1.3, 0), red, false)
 	B.label3d(lever, "CRANE", Vector3(0, 0.6, 0.27), 28, Color(0.95, 0.9, 0.8))
 	var pipe_len := Vector2(lever_offset.x, lever_offset.z).length()
@@ -123,7 +128,7 @@ func _machine_physics(delta: float) -> void:
 
 
 func key_mount() -> Vector3:
-	return global_transform * (lever_offset + Vector3(0, 0.45, -0.3))
+	return global_transform * (lever_offset + Vector3(0, KEY_Y, -0.3))
 
 
 func key_axis() -> Vector3:

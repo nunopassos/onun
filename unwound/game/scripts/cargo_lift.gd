@@ -23,17 +23,13 @@ func _init() -> void:
 	run_scale = 1.0
 
 
+const KEY_Y := 0.72          # Juno's hand height in the crank pose
+const DECK_FRAC := 0.58      # deck surface height in the lift model's own units
+
+
 func _build_visual() -> void:
 	var iron := toon(Color(0.32, 0.33, 0.36))
-	var wood := toon(Color(0.62, 0.4, 0.22))
 	var brass := toon(Color(0.86, 0.64, 0.28))
-	var red := toon(Color(0.75, 0.22, 0.18))
-	for p in [Vector2(-1.25, -1.25), Vector2(1.25, -1.25), Vector2(1.25, 1.25)]:
-		B.cyl(visual, 0.09, 4.6, Vector3(p.x, 2.3, p.y), iron, true)
-	B.box(visual, Vector3(0.18, 0.18, 2.7), Vector3(1.25, 4.6, 0), iron, false)
-	gear = B.cyl(visual, 0.55, 0.15, Vector3(1.25, 4.6, 0), brass)
-	gear.rotation_degrees.z = 90
-	gear.name = "Gear"
 	deck = AnimatableBody3D.new()
 	deck.name = "Deck"
 	deck.sync_to_physics = true
@@ -41,25 +37,28 @@ func _build_visual() -> void:
 	deck.collision_mask = 0
 	visual.add_child(deck)
 	var cs := CollisionShape3D.new()
-	var sh := BoxShape3D.new()
-	sh.size = Vector3(2.2, 0.3, 2.2)
-	cs.shape = sh
+	cs.shape = B.box_shape(Vector3(2.2, 0.3, 2.5))
 	cs.position.y = -0.15
 	deck.add_child(cs)
-	B.box(deck, Vector3(2.2, 0.3, 2.2), Vector3(0, -0.15, 0), wood, false)
-	for s in [-1, 1]:
-		B.box(deck, Vector3(2.2, 0.06, 0.08), Vector3(0, 0.03, s * 1.05), iron, false)
-	# the crank post Juno winds, and a railing on the open side
-	B.cyl(deck, 0.12, 0.5, Vector3(0.8, 0.25, -0.8), iron)
-	B.cyl(deck, 0.17, 0.12, Vector3(0.8, 0.5, -0.8), brass)
-	B.box(deck, Vector3(0.06, 0.06, 1.8), Vector3(1.05, 0.95, 0.1), red, false)
-	B.cyl(deck, 0.04, 0.95, Vector3(1.05, 0.47, 1.0), red)
-	B.label3d(deck, "LIFT", Vector3(1.12, 0.7, 0.2), 32, Color(0.9, 0.85, 0.75)).rotation_degrees.y = 90
+	# the lift model rides with the deck: its tall base rises out of the
+	# ground (stretched so the base touches down when the deck is at the top)
+	var a := B.model_aabb("lift")
+	var sy := TOP / DECK_FRAC
+	var sxz := Vector2(2.2 / a.size.x, 2.5 / a.size.z)
+	B.model(deck, "lift", Vector3(sxz.x, sy, sxz.y), Vector3(0, -DECK_FRAC * sy, 0))
+	gear = Node3D.new()   # the model has its own winch wheel; nothing extra to spin
+	gear.name = "Gear"
+	deck.add_child(gear)
+	# the crank post Juno winds
+	B.cyl(deck, 0.09, KEY_Y, Vector3(0.8, KEY_Y * 0.5, -0.8), iron)
+	B.cyl(deck, 0.15, 0.12, Vector3(0.8, KEY_Y, -0.8), brass)
 	# a crate riding on the deck: hop on it for extra height
-	var crate := B.box(deck, Vector3(0.75, 0.7, 0.75), Vector3(-0.62, 0.35, 0.62), toon(Color(0.6, 0.42, 0.24)))
+	var crate := B.model_box(deck, "crates", Vector3(0.75, 0.7, 0.75), Vector3(-0.62, 0, 0.62), 10.0)
 	crate.name = "DeckCrate"
-	# the hoist cable
-	B.box(visual, Vector3(0.05, 4.6, 0.05), Vector3(1.25, 2.3, 0.0), iron, false).name = "Cable"
+	var ccs := CollisionShape3D.new()
+	ccs.shape = B.box_shape(Vector3(0.75, 0.7, 0.75))
+	ccs.position = Vector3(-0.62, 0.35, 0.62)
+	deck.add_child(ccs)
 
 
 func _ready() -> void:
@@ -111,7 +110,7 @@ func _machine_physics(delta: float) -> void:
 
 
 func key_mount() -> Vector3:
-	return deck.global_transform * Vector3(0.8, 0.5, -0.8)
+	return deck.global_transform * Vector3(0.8, KEY_Y, -0.8)
 
 
 func key_axis() -> Vector3:

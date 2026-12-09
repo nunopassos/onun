@@ -36,7 +36,14 @@ var visual: Node3D             # turns to face movement
 var squash_node: Node3D
 var anim: AnimationPlayer
 var walk_speed := 1.1
+var run_speed := 3.8
 var anim_name := ""
+var pose := ""                 # "", "crank", "victory", "scared": a pose overrides locomotion
+var _air_t := 0.0
+var _land_t := 0.0
+var _crank_dir := 1.0
+var crank_target := Vector3.ZERO   # where her hands should hold the key (cranking)
+var crank_axis := Vector3.FORWARD
 
 var locked := false            # cranking, caught, ended
 var ai := false                # autoplay drives these instead of the keyboard
@@ -52,6 +59,9 @@ var _prev_vy := 0.0
 var _squash := Vector3.ONE
 var _step := 0.0
 var _crank_pose := false
+var skeleton: Skeleton3D
+var _hand_l := -1
+var _hand_r := -1
 var dust_land: CPUParticles3D
 var dust_run: CPUParticles3D
 
@@ -77,7 +87,12 @@ func _ready() -> void:
 	var c := CharLoader.load_character("res://models/juno.glb", HEIGHT, squash_node)
 	anim = c["anim"]
 	walk_speed = c["walk_speed"]
+	run_speed = c["run_speed"]
 	play_anim("idle")
+	skeleton = c["model"].find_children("*", "Skeleton3D", true, false)[0]
+	_hand_l = skeleton.find_bone("L_Hand")
+	_hand_r = skeleton.find_bone("R_Hand")
+	jumped.connect(_on_jumped)
 	dust_land = B.particles(self, Color(0.55, 0.55, 0.68, 0.45), 14, 0.55, 0.13)
 	dust_land.one_shot = true
 	dust_land.explosiveness = 0.95
@@ -100,11 +115,53 @@ func _ready() -> void:
 	dust_run.local_coords = false
 
 
-func play_anim(n: String, blend := 0.1) -> void:
+func play_anim(n: String, blend := 0.1, from := -1.0) -> void:
 	if anim_name == n:
 		return
 	anim_name = n
 	anim.play(n, blend)
+	if from >= 0.0:
+		anim.seek(from, true)
+
+
+## Where her hands are now (world space): the midpoint of both hand bones.
+func hands_point() -> Vector3:
+	var g := skeleton.global_transform
+	return g * ((skeleton.get_bone_global_pose(_hand_l).origin + skeleton.get_bone_global_pose(_hand_r).origin) * 0.5)
+
+
+## Victory dance at the end of the level.
+func play_victory() -> void:
+	locked = true
+	_crank_pose = false
+	pose = "victory"
+	anim_name = "victory_celebration"
+	anim.play("victory_celebration", 0.2)
+	anim.speed_scale = 1.0
+
+
+## Caught in the searchlight: flinch.
+func play_scared() -> void:
+	locked = true
+	_crank_pose = false
+	pose = "scared"
+	anim_name = "scared_01"
+	anim.play("scared_01", 0.08)
+	anim.speed_scale = 1.3
+
+
+func clear_pose() -> void:
+	pose = ""
+	anim_name = ""
+	anim.speed_scale = 1.0
+
+
+func _on_jumped() -> void:
+	_air_t = 0.0
+	anim_name = "jump"
+	anim.play("jump", 0.06)
+	anim.seek(0.04, true)
+	anim.speed_scale = 1.5
 
 
 func facing() -> float:
@@ -124,17 +181,49 @@ func teleport(pos: Vector3, yaw := PI) -> void:
 	reset_physics_interpolation()
 
 
-## Crank pose while winding: loop a slice of the heavy-lift clip.
-func set_crank_pose(on: bool) -> void:
+## Crank pose while winding: the moment of the heavy-lift clip where she has
+## just heaved the load up to her waist, rocked back and forth. She steps
+## beside the key so her hands close on its bow (see _place_for_crank).
+const CRANK_A := 4.95
+const CRANK_B := 5.45
+
+func set_crank_pose(on: bool, target := Vector3.ZERO, axis := Vector3.FORWARD) -> void:
 	_crank_pose = on
+	crank_target = target
+	crank_axis = Vector3(axis.x, 0, axis.z).normalized()
 	if on:
+		pose = "crank"
 		anim_name = "lift_heavy"
-		anim.play("lift_heavy", 0.12)
-		anim.seek(1.0, true)
-		anim.speed_scale = 1.4
+		anim.play("lift_heavy", 0.1)
+		anim.seek(CRANK_A + 0.25, true)
+		anim.speed_scale = 0.8
+		_crank_dir = 1.0
+		_place_for_crank(1.0)
 	else:
+		pose = ""
 		anim_name = ""
 		anim.speed_scale = 1.0
+
+
+## Turn so the key is at her hands' side and slide so her hands are on it.
+func _place_for_crank(k: float) -> void:
+	if skeleton == null:
+		return
+	# hand offset in her own frame (x = her left/right, z = forward)
+	var hp := hands_point()
+	var inv := visual.global_transform.basis.orthonormalized().inverse()
+	var off: Vector3 = inv * (hp - global_position)
+	off.y = 0
+	if off.length() < 0.02:
+		return
+	# yaw so that the hands sit between her and the machine, on the key's axis
+	var want := -crank_axis   # direction from her body to the key
+	var yaw := atan2(want.x, want.z) - atan2(off.x, off.z)
+	visual.rotation.y = lerp_angle(visual.rotation.y, yaw, k)
+	var world_off := visual.global_transform.basis.orthonormalized() * off
+	var goal := crank_target - world_off
+	goal.y = global_position.y
+	global_position = global_position.lerp(goal, k)
 
 
 func crank_click() -> void:
@@ -220,22 +309,53 @@ func _animate(delta: float, speed: float, on_floor: bool) -> void:
 	squash_node.rotation.x = lerpf(squash_node.rotation.x, lean, 1.0 - exp(-10.0 * delta))
 	dust_run.emitting = on_floor and sprinting
 	if _crank_pose:
-		if anim.current_animation_position > 2.7:
-			anim.seek(1.2, true)
+		# rock between two frames of the heave: a steady winding rhythm
+		var pos := anim.current_animation_position
+		if pos >= CRANK_B and _crank_dir > 0.0:
+			_crank_dir = -1.0
+		elif pos <= CRANK_A and _crank_dir < 0.0:
+			_crank_dir = 1.0
+		anim.speed_scale = 0.8 * _crank_dir
+		_place_for_crank(1.0 - exp(-14.0 * delta))
+		return
+	if pose != "":
 		return
 	if not on_floor:
-		anim.speed_scale = lerpf(anim.speed_scale, 0.35, 1.0 - exp(-8.0 * delta))
+		_air_t += delta
+		_land_t = 0.0
+		if anim_name != "jump":
+			# walked off a ledge: straight into the airborne pose
+			anim_name = "jump"
+			anim.play("jump", 0.12)
+			anim.seek(0.18, true)
+		# hold the top of the hop while airborne
+		var ap := anim.current_animation_position
+		anim.speed_scale = 0.0 if ap >= 0.2 else 1.5
 		return
-	if speed > 0.35:
-		play_anim("walk", 0.08)
-		# stride lengthens as she speeds up, so the feet roughly match the ground
-		var stride := lerpf(1.0, 1.9, clampf((speed - 1.0) / 7.0, 0.0, 1.0))
-		anim.speed_scale = clampf(speed / (walk_speed * stride), 0.6, 4.2)
+	if anim_name == "jump" and _land_t <= 0.0 and _air_t > 0.0:
+		# touch down: the landing dip of the jump clip, unless already running on
+		_air_t = 0.0
+		if speed < 3.0:
+			_land_t = 0.2
+			anim.seek(0.3, true)
+			anim.speed_scale = 1.0
+	if _land_t > 0.0:
+		_land_t -= delta
+		if speed < 3.0:
+			return
+		_land_t = 0.0
+	if speed > 3.4:
+		play_anim("run", 0.1)
+		anim.speed_scale = clampf(speed / run_speed, 0.85, 1.9)
 		_step += delta * anim.speed_scale * 2.0 / anim.current_animation_length
-		if _step >= 1.0:
-			_step -= 1.0
-			footstep.emit(sprinting)
+	elif speed > 0.35:
+		play_anim("walk", 0.12)
+		anim.speed_scale = clampf(speed / walk_speed, 0.6, 3.0)
+		_step += delta * anim.speed_scale * 2.0 / anim.current_animation_length
 	else:
-		play_anim("idle", 0.12)
+		play_anim("idle", 0.15)
 		anim.speed_scale = 1.0
 		_step = 0.6
+	if _step >= 1.0:
+		_step -= 1.0
+		footstep.emit(sprinting)

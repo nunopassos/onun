@@ -76,8 +76,9 @@ func _ready() -> void:
 		visual.name = "Visual"
 		add_child(visual)
 		_build_visual()
-	if mats.is_empty():
-		mats = B.toon_materials(visual)
+	for m in B.toon_materials(visual):
+		if not mats.has(m):
+			mats.append(m)
 	ring = MeshInstance3D.new()
 	var qm := QuadMesh.new()
 	qm.size = Vector2(0.95, 0.95)
@@ -179,6 +180,11 @@ func key_axis() -> Vector3:
 	var a := key_point() - global_position
 	a.y = 0
 	return a.normalized() if a.length() > 0.01 else Vector3.FORWARD
+
+
+## Where Juno's hands close on the key: its bow, at the end of the shaft.
+func key_grip() -> Vector3:
+	return key_mount() + key_axis() * 0.3
 
 
 ## Centre of the colour flood and its warm light.
