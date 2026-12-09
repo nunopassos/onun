@@ -13,7 +13,7 @@ collision, so the layout plays exactly as before. The two gateway arches over th
 their true shape now (9 m tall, 3 m opening) with solid pillars; the other arches block nothing. Lumen is the
 v2 Tripo model (`models/lumen.glb`, taller egg body, lantern on a stalk; animations idle, walk,
 look_around for scanning and wave_goodbye_01 at the beacon). The first model is kept in
-`models/old-lumen-v1/` (Godot ignores that folder).
+`../source-models/old-lumen-v1/`.
 
 ## Play it
 
@@ -47,10 +47,10 @@ Everything is built in `main.gd`. The layout lives in the lists at the top (`FLO
 
 ## Automatic test
 
-`Godot --headless --path lumen-greybox -- --autoplay` makes Lumen walk the whole route by itself
+`Godot --headless --path lumen/game -- --autoplay` makes Lumen walk the whole route by itself
 and prints `AUTOPLAY OK` when it reaches the ending (or `AUTOPLAY FAIL` with where it got stuck).
 Add `--shots=/some/folder` (without `--headless`) to save screenshots along the way.
 `-- --gallery=/some/folder` (without `--headless`) saves four posed views of the world instead
 (Alcove, the charging nook, a survey post, the Old Square, a thorn gate, the Archive, the
 Glowcap Caves, the Lighthouse at the ending) and prints the frame rate at each; see
-`shots-world-2/`.
+`../screenshots/shots-world-2/`.
