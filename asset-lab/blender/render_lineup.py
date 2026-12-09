@@ -42,6 +42,6 @@ sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); sun.data.e
 sun.rotation_euler = (math.radians(50), 0, math.radians(30)); sc.collection.objects.link(sun)
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
 cam.data.type = "ORTHO"; cam.data.ortho_scale = max(size.x, size.z * 2) * 1.15
-cam.location = ctr + Vector((0, -10, 0.6)); cam.rotation_euler = (ctr - cam.location).to_track_quat("-Z", "Y").to_euler()
+cam.location = ctr + Vector((0, -10, 0)); cam.rotation_euler = (ctr - cam.location).to_track_quat("-Z", "Y").to_euler()
 sc.render.filepath = dst; bpy.ops.render.render(write_still=True)
 print("RENDERED", dst)
