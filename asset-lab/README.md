@@ -1,9 +1,9 @@
-# Unwound asset lab
+# Concept lab
 
 Concept → Tripo 3D → Blender cleanup → Godot turntable, for characters, vehicles and buildings
-in the Unwound world.
+in a new world found through the lab (not tied to Unwound).
 
-- `PROMPTS.md` – Nano Banana prompt pack (explore, refine, turnaround) for the first four assets.
+- `PROMPTS.md` – Nano Banana prompt pack: find the world, lock its design language, then explore, refine and turnaround each asset.
 - `concepts/<asset>/` – sheets from Gemini (explore_*.png, refine_*.png, turnaround.png) and the
   cut-out views Tripo uses (front.png, left.png, back.png, right.png).
 - `tripo/` – raw models straight from Tripo.
