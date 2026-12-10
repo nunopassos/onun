@@ -8,7 +8,7 @@ src, dst = a[0], a[1]
 YAW = math.radians(-90)  # models come out facing +X; turn them to face the front view (-Y)
 
 ROWS = [  # (collection, y, z lift, gap, names)
-    ("Characters", 0, 0, 0.6, ["ringmaster_hero", "harlequin_hero", "puppet_doctor_hero", "strongman", "seamstress",
+    ("Characters", 0, 0, 0.6, ["ringmaster_hero", "harlequin_hero", "puppet_doctor_hero", "strongman_hero", "seamstress",
                                "mechanic", "lantern_explorer", "acrobat_hero"]),
     ("Dancers and props", 6, 0, 0.8, ["moon_dancer", "bell_dancer", "skirt_dancer", "marionette_hero", "dress_form"]),
     ("Wagons", 16, 0, 3, ["caravan", "fortune_wagon", "calliope_engine", "moon_theatre"]),
