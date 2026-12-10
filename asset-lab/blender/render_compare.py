@@ -4,8 +4,9 @@ Writes OUT.png (full view) and OUT_close.png (close-up around the given height, 
 import bpy, sys, math
 from mathutils import Vector
 a = sys.argv[sys.argv.index("--") + 1:]
-dst, yaw, paths = a[0], math.radians(float(a[1])), a[2:4]
-zf = float(a[4]) if len(a) > 4 else 0.75
+dst, yaw = a[0], math.radians(float(a[1]))
+paths = [x for x in a[2:] if ".glb" in x]
+zf = float(a[-1]) if ".glb" not in a[-1] else 0.75
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 
@@ -51,8 +52,8 @@ sun.rotation_euler = (math.radians(50), 0, math.radians(30)); sc.collection.obje
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
 cam.data.type = "ORTHO"
 cam.location = ctr + Vector((0, -20, 0)); cam.rotation_euler = (Vector((0, 1, 0))).to_track_quat("-Z", "Y").to_euler()
-sc.render.resolution_x = 2400; sc.render.resolution_y = 1200
-cam.data.ortho_scale = max(size.x, size.z * 2) * 1.08
+sc.render.resolution_x = 1200 * len(paths); sc.render.resolution_y = 1200
+cam.data.ortho_scale = max(size.x, size.z * len(paths)) * 1.08
 sc.render.filepath = dst; bpy.ops.render.render(write_still=True)
 # close-up: each model framed on its own at the same zoom, stitched side by side
 import numpy as np
@@ -67,7 +68,7 @@ for i, (c, s, l) in enumerate(centres):
     cam.location = Vector((c.x, c.y - 20, l.z + s.z * zf))
     p = dst.replace(".png", f"_tile{i}.png"); sc.render.filepath = p; bpy.ops.render.render(write_still=True)
     im = bpy.data.images.load(p); px = np.array(im.pixels[:]).reshape(1200, 1200, 4); tiles.append(px)
-out = bpy.data.images.new("close", 2400, 1200, alpha=True)
+out = bpy.data.images.new("close", 1200 * len(tiles), 1200, alpha=True)
 out.pixels[:] = np.concatenate(tiles, axis=1).ravel()
 close = dst.replace(".png", "_close.png"); out.filepath_raw = close; out.file_format = "PNG"; out.save()
 import os
