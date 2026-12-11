@@ -12,7 +12,7 @@ ROWS = [  # (collection, y, z lift, gap, names)
                                "mechanic_hero", "lantern_explorer_hero", "acrobat_hero"]),
     ("Dancers and props", 6, 0, 0.8, ["moon_dancer_hero", "bell_dancer_hero", "skirt_dancer_hero", "marionette_hero", "dress_form_hero"]),
     ("Wagons", 16, 0, 3, ["caravan_hero", "fortune_wagon_hero", "calliope_engine_hero", "moon_theatre_hero"]),
-    ("Sky", 36, 6, 6, ["balloon_hero", "airship_stage"]),
+    ("Sky", 36, 6, 6, ["balloon_hero", "airship_stage_hero"]),
 ]
 
 bpy.ops.wm.read_factory_settings(use_empty=False)
