@@ -11,7 +11,7 @@ ROWS = [  # (collection, y, z lift, gap, names)
     ("Characters", 0, 0, 0.6, ["ringmaster_hero", "harlequin_hero", "puppet_doctor_hero", "strongman_hero", "seamstress_hero",
                                "mechanic_hero", "lantern_explorer_hero", "acrobat_hero"]),
     ("Dancers and props", 6, 0, 0.8, ["moon_dancer_hero", "bell_dancer_hero", "skirt_dancer_hero", "marionette_hero", "dress_form_hero"]),
-    ("Wagons", 16, 0, 3, ["caravan_hero", "fortune_wagon_hero", "calliope_engine", "moon_theatre"]),
+    ("Wagons", 16, 0, 3, ["caravan_hero", "fortune_wagon_hero", "calliope_engine", "moon_theatre_hero"]),
     ("Sky", 36, 6, 6, ["balloon_hero", "airship_stage"]),
 ]
 
