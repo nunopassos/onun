@@ -1,13 +1,16 @@
-# The Last Carnival: night camp
+# The Last Carnival: Gather the troupe before dawn
 
-A walkable night camp built from the asset lab models (Godot 4.7).
+A small game built from the asset lab models (Godot 4.7).
+
+The troupe has wandered off into the dark field around the camp. Find each of them with your lantern (follow the faint blue lights), walk them back to the fire, and get all 11 home before 6:00. Each one who comes home lights up their wagon and starts performing.
 
 Double-click **Play Night Camp.command** to play.
 
 - WASD or arrows: walk. Hold Shift: run.
-- Click the window, then move the mouse to look around. Esc frees the mouse. Q and E also turn the camera.
+- Mouse: look around. Esc frees the mouse. Q and E also turn the camera.
+- R: play again after the game ends.
 
-The whole camp is built in `scripts/main.gd` from the lists at the top (WAGONS, TROUPE, PROPS), so moving things is a one-line change.
-Models in `assets/` are the hero models from `asset-lab/out` with textures reduced (4096 for wagons and sky, 2048 for people and props); regenerate with `npx @gltf-transform/cli resize`.
+The game is built in `scripts/main.gd` from the lists at the top (WAGONS, TROUPE, PROPS); `performer.gd` is one troupe member, `player.gd` the explorer.
+Models in `assets/` (gitignored) are the hero models from `asset-lab/out`, textures resized (4096 wagons and sky, 2048 people and props) and meshes simplified (`gltf-transform simplify`, ratio 0.25 / 0.3).
 
-Tests: `Godot --headless --path . -- --autotest` (prints AUTOTEST OK), `Godot --path . -- --shots=DIR` (saves screenshots).
+Tests: `Godot --headless --path . -- --autotest` (a bot gathers everyone, prints AUTOTEST OK), `-- --autotest-dawn` (checks the lose screen), `-- --shots=DIR` (screenshots), `-- --fps`.
