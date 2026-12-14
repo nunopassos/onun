@@ -1,13 +1,18 @@
 # Onun
 
-Nuno's game development playground.
+Nuno's game development playground. One folder per game idea, in the order they were made
+(the same layout as the project's shared files in Claude).
 
-| Folder | What's in it |
-| --- | --- |
-| `lumen/game/` | Playable Lumen greybox (Godot 4.7). Double-click `Play Lumen.command` to play. |
-| `lumen/screenshots/` | Review shots and gallery renders of the greybox. |
-| `lumen/source-models/` | Raw Tripo exports and the retired v1 Lumen model, kept for reference. |
-| `last-line/` | The Last Line: Juno and Tick character models, preview renders, preview project. |
-| `experiments/robot-viewer/` | The first AI asset pipeline test (Higgsfield to Tripo to Godot). |
+| Folder | What's in it | Status |
+| --- | --- | --- |
+| `1-lumen/game/` | Playable Lumen greybox (Godot 4.7). Double-click `Play Lumen.command`. | Finished test |
+| `1-lumen/screenshots/`, `1-lumen/source-models/` | Review shots, raw Tripo exports, the retired v1 model. | |
+| `1-lumen/robot-viewer/` | The very first AI asset pipeline test (Higgsfield to Tripo to Godot). | |
+| `2-last-line/` | The Last Line: Juno and Tick models, previews, preview project. | Retired idea |
+| `4-unwound/game/` | Unwound wind-up key prototype. Double-click `Play Unwound.command`. | Paused |
+| `4-unwound/models/`, `preview/`, `previews/` | Juno and Tick models and renders. | |
+| `5-last-carnival-parked/asset-lab/` | The Last Carnival concept lab: drawings, Tripo models, Blender file and scripts, renders, prompts. | Parked |
+| `5-last-carnival-parked/night-camp/` | Walkable night camp (Godot). Double-click `Play Night Camp.command`. | Parked |
 
+Undercurrent (idea 3) only ever had mood boards, so it has no folder here.
 Each Godot project only uses paths inside its own folder, so folders can be moved as a whole.
