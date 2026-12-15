@@ -1,0 +1,19 @@
+{
+ "scan_verts": 13170,
+ "scan_tris": 26334,
+ "scale_factor_applied": 2.2146,
+ "mean_mm": 0.6,
+ "p95_mm": 1.71,
+ "max_mm": 30.7,
+ "size_scan_m": [
+  1.323,
+  0.385,
+  0.908
+ ],
+ "size_source_m": [
+  1.325,
+  0.385,
+  0.909
+ ],
+ "open_edges": 4
+}
