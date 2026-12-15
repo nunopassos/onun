@@ -112,11 +112,20 @@ tri_c = co[tv].mean(1)
 tri_uv = uv[tl].mean(1)
 tc = sample_tex(tri_uv)
 lum = tc @ np.array([0.2126, 0.7152, 0.0722], np.float32)
-X, Y, Z = tri_c[:, 0], tri_c[:, 1], tri_c[:, 2]
+# the head may have been moved by the body builder (hs=dx,dz): regions are written for the original head position,
+# so they read positions with the shift taken back out (fully on the head, fading out down the neck)
+HS = np.zeros(3, np.float32)
+for _a in argv:
+    if _a.startswith('hs='): _dx, _dz = (float(v) for v in _a[3:].split(',')); HS[:] = (_dx, 0.0, _dz)
+def unshift(p):
+    w = ss(0.28 + HS[0], 0.44 + HS[0], p[:, 0]) * ss(0.48, 0.60 + HS[2], p[:, 2])
+    return p - HS[None, :] * w[:, None]
+log('head shift', HS)
+X, Y, Z = unshift(tri_c).T
 head = (X > 0.38) & (Z > 0.48)
 xmax = float(co[:, 0].max())
 # nose leather: a smooth ellipsoid cap fitted to the dark tip (v1 used raw faces and got a jagged edge)
-core = head & (X > xmax - 0.019) & (Z > 0.645)
+core = head & (tri_c[:, 0] > xmax - 0.019) & (Z > 0.645)
 lo, hi = tri_c[core].min(0), tri_c[core].max(0)
 NOSE_C = np.array([xmax + 0.004, 0.0, 0.5 * (lo[2] + hi[2]) - 0.002], np.float32)
 NOSE_R = np.array([xmax - lo[0] + 0.012, max(abs(lo[1]), abs(hi[1])) + 0.006, 0.5 * (hi[2] - lo[2]) + 0.006], np.float32)
@@ -157,6 +166,7 @@ MASK = np.array([0.018, 0.015, 0.013], np.float32)
 DIRT = np.array([0.55, 0.47, 0.37], np.float32)
 
 def coat(p, nrm):
+    p = unshift(p)
     q = p + 0.022 * noise3(p, 7.0, 11) + 0.008 * noise3(p, 26.0, 12)
     x, y, z = q[:, 0], q[:, 1], q[:, 2]
     nz = nrm[:, 2]
@@ -316,12 +326,13 @@ def roots(n):
     p = (co[tv[t]] * w[:, :, None]).sum(1)
     nrm = (cn[tl[t]] * w[:, :, None]).sum(1); nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-9
     keep = nose_d(p) > 0.99
-    hm = np.nonzero(keep & (p[:, 0] > 0.44) & (p[:, 2] > 0.5))[0]
+    _pu = unshift(p); hm = np.nonzero(keep & (_pu[:, 0] > 0.44) & (_pu[:, 2] > 0.5))[0]
     for i in hm:
         if KD_MOUTH.find(p[i])[2] < 0.007: keep[i] = False
     return p[keep], nrm[keep]
 
 def lengths_and_comb(p, nrm):
+    p = unshift(p)
     x, y, z = p[:, 0], p[:, 1], p[:, 2]
     headf = ss(0.34, 0.42, x) * ss(0.45, 0.55, z)
     muzz = ss(0.53, 0.60, x) * headf
@@ -332,13 +343,15 @@ def lengths_and_comb(p, nrm):
     breech = (1 - ss(-0.38, -0.28, x)) * ss(0.28, 0.36, z) * (1 - ss(0.58, 0.66, z)) * ss(0.2, 0.6, -nrm[:, 0]) * (1 - tail)
     ruff = ss(0.18, 0.26, x) * (1 - ss(0.36, 0.42, x)) * ss(0.40, 0.48, z)
     L = np.full(len(p), 0.050)
-    L = L * (1 - ruff) + 0.062 * ruff
+    L = L * (1 - ruff) + 0.044 * ruff
+    nape = ss(0.30, 0.40, x) * (1 - headf) * ss(0.50, 0.60, z)
+    L = L * (1 - nape) + 0.026 * nape
     L = L * (1 - leg) + leg_len * leg
     L = L * (1 - breech) + 0.075 * breech
     L = L * (1 - headf) + 0.016 * headf
     L = L * (1 - ear) + 0.011 * ear
     L = L * (1 - muzz) + 0.007 * muzz
-    L = L * (1 - tail) + 0.085 * tail
+    L = L * (1 - tail) + 0.064 * tail
     L *= 1 + 0.18 * noise3(p, 6.0, 31)[:, 0]          # uneven coat length, not a trimmed plush
     body = np.array([-1.0, 0.0, -0.45])
     c = np.tile(body, (len(p), 1))
@@ -557,7 +570,7 @@ def cam(name, loc, target, lens, fstop, focus):
 eye = Vector(eye_centres[0]) if eye_centres else Vector((0.55, -0.06, 0.68))
 near_eye = min((Vector(e) for e in eye_centres), key=lambda e: e.y) if eye_centres else eye
 shots = {
-    'head': cam('cam_head', (1.25, -0.62, 0.74), (0.50, -0.01, 0.65), 85, 2.8, near_eye),
+    'head': cam('cam_head', tuple(np.array((1.25, -0.62, 0.74)) + HS), tuple(np.array((0.50, -0.01, 0.65)) + HS), 85, 2.8, near_eye),
     'side': cam('cam_side', (0.0, -3.3, 0.50), (0.0, 0.0, 0.44), 50, 5.6, (0, -0.15, 0.45)),
     'hero': cam('cam_hero', (1.95, -1.70, 0.27), (0.10, 0.0, 0.50), 50, 2.8, near_eye),
     'warm': cam('cam_warm', (2.25, -1.60, 0.55), (0.12, 0.0, 0.52), 70, 2.8, near_eye),
