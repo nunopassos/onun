@@ -172,7 +172,7 @@ KD_MOUTH.balance()
 # running down the back of the thighs; brindle head with a darker mask round the eyes and muzzle; white throat.
 WHITE = np.array([0.80, 0.76, 0.66], np.float32)
 FAWN = np.array([0.17, 0.135, 0.095], np.float32)     # hair colours are darker than they look: a dense coat
-STRIPE = np.array([0.030, 0.025, 0.020], np.float32)  # scatters light many times and lightens them
+STRIPE = np.array([0.026, 0.021, 0.017], np.float32)  # scatters light many times and lightens them
 MASK = np.array([0.018, 0.015, 0.013], np.float32)
 DIRT = np.array([0.55, 0.47, 0.37], np.float32)
 
@@ -208,7 +208,7 @@ def coat(p, nrm):
     dash2 = ss(-0.3, 0.5, noise3(p, 21.0, 43)[:, 2])
     dark = np.maximum(ss(thr - 0.25, thr + 0.35, s) * (0.2 + 0.8 * dash), 0.7 * ss(0.4, 0.9, s2) * dash2) * 0.80
     patch = ss(-0.35, 0.35, noise3(p, 3.2, 61)[:, 0] + 0.5 * noise3(p, 8.0, 62)[:, 1])
-    dark = np.clip(dark * (0.55 + 0.65 * patch) * 1.1, 0, 1)
+    dark = np.clip(dark * (0.75 + 0.45 * patch) * 1.15, 0, 1)
     ear = ss(0.40, 0.44, x) * ss(0.065, 0.095, np.abs(y)) * (1 - ss(0.70, 0.77, z)) * (1 - ss(0.50, 0.56, x))
     dark = np.clip(dark + 0.35 * ear, 0, 1)
     fawn = FAWN * (0.85 + 0.3 * (0.5 + 0.5 * noise3(p, 3.0, 24)[:, :1]))
