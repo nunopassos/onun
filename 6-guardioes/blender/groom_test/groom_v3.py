@@ -10,7 +10,7 @@
 # After import: X forward (nose at +X), Z up, Y lateral.
 import bpy, sys, math, time, os
 import numpy as np
-from mathutils import Vector
+from mathutils import Vector, Matrix
 from mathutils.kdtree import KDTree
 
 argv = sys.argv[sys.argv.index("--") + 1:]
@@ -112,25 +112,35 @@ tri_c = co[tv].mean(1)
 tri_uv = uv[tl].mean(1)
 tc = sample_tex(tri_uv)
 lum = tc @ np.array([0.2126, 0.7152, 0.0722], np.float32)
-# the head may have been moved by the body builder (hs=dx,dz): regions are written for the original head position,
-# so they read positions with the shift taken back out (fully on the head, fading out down the neck)
-HS = np.zeros(3, np.float32)
+# the body builder may have moved, scaled or (in a pose) turned the kept head. The head regions below are written
+# for the head as it sat in the source model, so positions are read back in those "source head" coordinates:
+# fully on the head, fading out down the neck. headxf=<json> gives the 4x4 source->world matrix; hs=dx,dz is a plain shift.
+import json as _json
+T_HEAD = np.eye(4)
 for _a in argv:
-    if _a.startswith('hs='): _dx, _dz = (float(v) for v in _a[3:].split(',')); HS[:] = (_dx, 0.0, _dz)
+    if _a.startswith('hs='): _dx, _dz = (float(v) for v in _a[3:].split(',')); T_HEAD[0, 3], T_HEAD[2, 3] = _dx, _dz
+    if _a.startswith('headxf='): T_HEAD = np.array(_json.load(open(_a[7:]))['T'], np.float64)
+T_INV = np.linalg.inv(T_HEAD)
+HS = T_HEAD[:3, 3].astype(np.float32)
+def to_src(p):
+    return (p @ T_INV[:3, :3].T + T_INV[:3, 3]).astype(np.float32)
+def to_world(q):
+    return (np.asarray(q, np.float64) @ T_HEAD[:3, :3].T + T_HEAD[:3, 3]).astype(np.float32)
 def unshift(p):
-    w = ss(0.28 + HS[0], 0.44 + HS[0], p[:, 0]) * ss(0.48, 0.60 + HS[2], p[:, 2])
-    return p - HS[None, :] * w[:, None]
-log('head shift', HS)
+    q = to_src(p)
+    w = ss(0.25, 0.41, q[:, 0]) * ss(0.45, 0.57, q[:, 2])
+    return p + (q - p) * w[:, None]
+log('head transform', np.round(T_HEAD, 3).tolist())
 X, Y, Z = unshift(tri_c).T
 head = (X > 0.38) & (Z > 0.48)
-xmax = float(co[:, 0].max())
+xmax = float(unshift(co)[:, 0].max())   # nose tip, in source-head coordinates
 # nose leather: a smooth ellipsoid cap fitted to the dark tip (v1 used raw faces and got a jagged edge)
-core = head & (tri_c[:, 0] > xmax - 0.019) & (Z > 0.645)
-lo, hi = tri_c[core].min(0), tri_c[core].max(0)
+core = head & (X > xmax - 0.019) & (Z > 0.645)
+_tu = np.stack([X, Y, Z], 1); lo, hi = _tu[core].min(0), _tu[core].max(0)
 NOSE_C = np.array([xmax + 0.004, 0.0, 0.5 * (lo[2] + hi[2]) - 0.002], np.float32)
 NOSE_R = np.array([xmax - lo[0] + 0.012, max(abs(lo[1]), abs(hi[1])) + 0.006, 0.5 * (hi[2] - lo[2]) + 0.006], np.float32)
 def nose_d(p):
-    return np.linalg.norm((p - NOSE_C) / NOSE_R, axis=1)
+    return np.linalg.norm((unshift(p) - NOSE_C) / NOSE_R, axis=1)
 nose = nose_d(tri_c) < 1.0
 log('nose ellipsoid centre', NOSE_C.round(3), 'radii', NOSE_R.round(3))
 pink = (tc[:, 0] > 0.15) & (tc[:, 0] > tc[:, 1] * 1.35) & (tc[:, 0] > tc[:, 2] * 1.3)
@@ -143,6 +153,7 @@ for s in (1, -1):
     m = eyes & (np.sign(Y) == s)
     if m.sum() > 10:
         eye_centres.append(tri_c[m].mean(0))
+eye_src = [unshift(e[None, :])[0] for e in eye_centres]   # the same, in source-head coordinates
 log('eye centres', [tuple(np.round(e, 3)) for e in eye_centres])
 # per-polygon material index: 0 skin (+nose leather by mask), 1 lips, 2 tongue/mouth, 3 eyelid rim
 mi = np.zeros(len(me.polygons), np.int32)
@@ -174,6 +185,12 @@ def coat(p, nrm):
     front = 0.13 - 0.36 * (0.80 - z)                     # back edge of the white collar/shoulder
     zb = 0.56 - 0.12 * ss(-0.12, -0.32, x)                  # lower edge of the saddle, dropping toward the thigh
     saddle = ss(-0.035, 0.035, front - x + 0.02 * noise3(p, 4.0, 51)[:, 0]) * ss(-0.04, 0.04, z - zb + 0.02 * noise3(p, 4.0, 52)[:, 1]) * ss(-0.555, -0.50, x)
+    nzz = 0.02 * noise3(p, 4.5, 54)
+    r_rib = ss(-0.035, 0.035, (0.17 - 0.10 * (0.76 - z)) - x + nzz[:, 0]) * ss(-0.035, 0.035, x + 0.12 + nzz[:, 1]) * ss(-0.04, 0.04, z - 0.50 + nzz[:, 2])
+    r_rump = ss(-0.035, 0.035, -0.19 - x + nzz[:, 1]) * ss(-0.04, 0.04, z - (0.30 + 0.15 * ss(-0.40, -0.25, x)) + nzz[:, 0]) * ss(-0.555, -0.50, x)
+    right = np.maximum(r_rib, r_rump)
+    lside = ss(-0.03, 0.03, y)
+    saddle = saddle * lside + right * (1 - lside)
     thigh = ss(-0.03, 0.03, (-0.22 - 0.20 * (0.52 - z)) - x + 0.015 * noise3(p, 5.0, 53)[:, 2]) * ss(0.16, 0.22, z) * (1 - ss(0.58, 0.64, z)) * ss(-0.35, 0.05, np.sign(y) * nrm[:, 1])
     tailb = (1 - ss(-0.52, -0.47, x)) * ss(0.66, 0.73, z)
     headm = ss(0.39, 0.46, x) * ss(0.58, 0.68, z) * (1 - ss(0.2, 0.7, -nz))
@@ -190,6 +207,8 @@ def coat(p, nrm):
     s2 = np.sin(2 * np.pi * ph2)
     dash2 = ss(-0.3, 0.5, noise3(p, 21.0, 43)[:, 2])
     dark = np.maximum(ss(thr - 0.25, thr + 0.35, s) * (0.2 + 0.8 * dash), 0.7 * ss(0.4, 0.9, s2) * dash2) * 0.80
+    patch = ss(-0.35, 0.35, noise3(p, 3.2, 61)[:, 0] + 0.5 * noise3(p, 8.0, 62)[:, 1])
+    dark = np.clip(dark * (0.55 + 0.65 * patch) * 1.1, 0, 1)
     ear = ss(0.40, 0.44, x) * ss(0.065, 0.095, np.abs(y)) * (1 - ss(0.70, 0.77, z)) * (1 - ss(0.50, 0.56, x))
     dark = np.clip(dark + 0.35 * ear, 0, 1)
     fawn = FAWN * (0.85 + 0.3 * (0.5 + 0.5 * noise3(p, 3.0, 24)[:, :1]))
@@ -197,7 +216,7 @@ def coat(p, nrm):
     col = WHITE * (1 - b[:, None]) + brin * b[:, None]
     # dark mask: round the eyes and over the muzzle down to the lips
     m = np.zeros(len(p), np.float32)
-    for e in eye_centres:
+    for e in eye_src:
         m = np.maximum(m, ss(0.040, 0.022, np.linalg.norm((p - e) * np.array([1.0, 1.3, 1.1]), axis=1)))
     m = np.maximum(m, ss(xmax - 0.085, xmax - 0.05, p[:, 0]) * ss(0.56, 0.62, p[:, 2]) * headm * 0.85)
     col = col * (1 - m[:, None]) + MASK * m[:, None]
@@ -225,7 +244,7 @@ def principled(name, base=None, rough=0.5, coat=0.0, spec=0.5):
 
 # skin: coat colour darkened (reads as skin and shadow under the hair), mixed to wet nose leather inside the ellipsoid
 nose_empty = bpy.data.objects.new('nose_mask', None); sc.collection.objects.link(nose_empty)
-nose_empty.location = NOSE_C.tolist(); nose_empty.scale = NOSE_R.tolist()
+nose_empty.matrix_world = Matrix([list(r) for r in T_HEAD]) @ Matrix.Translation(Vector(NOSE_C.tolist())) @ Matrix.Diagonal(Vector((*NOSE_R.tolist(), 1.0)))
 mat0.node_tree.nodes.clear()
 nt0 = mat0.node_tree; N0 = nt0.nodes; L0 = nt0.links
 o0 = N0.new('ShaderNodeOutputMaterial')
@@ -301,10 +320,14 @@ def cornea_material():
     return m
 m_iris = iris_material(); m_cornea = cornea_material()
 EYE_OBJS = []
-for i, e in enumerate(eye_centres):
+_R = Matrix([list(r[:3]) for r in T_HEAD[:3]]); _hsc = _R.to_scale()[0]; _R = _R.normalized()
+ER = ER * _hsc
+for i, e in enumerate(eye_src):
     side = 1.0 if e[1] > 0 else -1.0
-    gaze = Vector((1.0, 0.62 * side, 0.06)).normalized()
-    loc = Vector((e[0] + 0.002, e[1] * 0.96, e[2] + 0.002)) - gaze * 0.0022
+    gaze_s = Vector((1.0, 0.62 * side, 0.06)).normalized()
+    loc_s = np.array((e[0] + 0.002, e[1] * 0.96, e[2] + 0.002)) - np.array(gaze_s) * 0.0022 / _hsc
+    loc = Vector(to_world(loc_s[None, :])[0].tolist())
+    gaze = (_R @ gaze_s).normalized()
     rot = gaze.to_track_quat('Z', 'Y').to_euler()
     bpy.ops.mesh.primitive_uv_sphere_add(radius=ER, location=loc, segments=48, ring_count=24)
     o = bpy.context.object; o.name = 'eye_%d' % i; o.rotation_euler = rot; o.data.materials.append(m_iris); bpy.ops.object.shade_smooth()
@@ -570,7 +593,7 @@ def cam(name, loc, target, lens, fstop, focus):
 eye = Vector(eye_centres[0]) if eye_centres else Vector((0.55, -0.06, 0.68))
 near_eye = min((Vector(e) for e in eye_centres), key=lambda e: e.y) if eye_centres else eye
 shots = {
-    'head': cam('cam_head', tuple(np.array((1.25, -0.62, 0.74)) + HS), tuple(np.array((0.50, -0.01, 0.65)) + HS), 85, 2.8, near_eye),
+    'head': cam('cam_head', tuple(to_world(np.array([[1.25, -0.62, 0.74]]))[0].tolist()), tuple(to_world(np.array([[0.50, -0.01, 0.65]]))[0].tolist()), 85, 2.8, near_eye),
     'side': cam('cam_side', (0.0, -3.3, 0.50), (0.0, 0.0, 0.44), 50, 5.6, (0, -0.15, 0.45)),
     'hero': cam('cam_hero', (1.95, -1.70, 0.27), (0.10, 0.0, 0.50), 50, 2.8, near_eye),
     'warm': cam('cam_warm', (2.25, -1.60, 0.55), (0.12, 0.0, 0.52), 70, 2.8, near_eye),

@@ -195,3 +195,16 @@ The pose test (paw lifted with the carpus folded back, head turned) bends cleanl
 - **Pose test:** a little chest skin still stretches above the lifted elbow.
 - **Posed fur copy:** it keeps the head straight, because the groom finds the nose and eyes by position.
 - **Small gaps:** a few 2-6 edge slivers remain around the mouth and ear roots. They are hidden under fur.
+
+## Update (15 Dec 2026, later): right flank, bigger head, turned-head fur
+
+- **Right flank from a real photo.** The right side no longer mirrors the left. It follows Commons photo `Transmontanogado-brindle&white1.jpg` (Canarian, CC BY-SA 4.0), which I viewed in the browser and did not download. The layout is:
+  - a rump and thigh patch;
+  - a white band across the loin;
+  - a separate rib patch whose front edge slopes back.
+
+  This is a hand-placed approximation, not a projection of the photo.
+- **Head and brindle.** The kept head is 5 % larger (`head_scale=1.05`), scaled about the neck join. The brindle streaks now come and go in patches. They read softer than v2; on the right flank they're now on the faint side.
+- **Fur follows a turned head.** The body builder writes the head's placement matrix (`basedog_transmontano_head.json`, and `_pose_head.json` for the pose test). The groom reads it with `headxf=<json>`, and nose, eyes, mouth, coat mask and fur lengths all follow it. The pose test with fur now has the head turned.
+- **Fix: the head was bald in the round 5 fur stills.** Closing the small openings at the head join recalculated normals on the whole mesh, which flipped the original head inward, so the fur grew inside it. The new faces are now oriented against their neighbours, and the head fur is back.
+- **Apple Object Capture** (`blender/capture/build_scan.sh` + `main.swift`): written but not yet compiled or tested. Building it needs the Xcode licence accepted once, with `sudo xcodebuild -license accept`. The Mac (M4 Pro, macOS 27) supports Object Capture.

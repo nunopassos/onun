@@ -22,7 +22,7 @@ def log(*a): print('BASEDOG %6.1fs' % (time.time() - T0), *a, flush=True)
 # Angles: shoulder (scapula/humerus) ~105 deg, elbow under the withers, near-vertical forearm, slightly sloped
 # pasterns, stifle ~120 deg, hock ~135 deg, sloping croup, tail hanging to just above the hock.
 BREEDS = {
-    'transmontano': dict(withers=0.80, length=1.0, width=1.0, head_cut=0.405, head_shift=(0.03, 0.07),
+    'transmontano': dict(withers=0.80, length=1.0, width=1.0, head_cut=0.405, head_shift=(0.03, 0.07), head_scale=1.05,
         spine=[(-0.45, 0.69), (-0.31, 0.735), (-0.18, 0.755), (0.00, 0.745), (0.17, 0.735), (0.26, 0.715)],
         neck=[(0.225, 0.605), (0.335, 0.690), (0.445, 0.745)], head=[(0.445, 0.745), (0.665, 0.665)],
         tail=[(-0.45, 0.69), (-0.53, 0.63), (-0.575, 0.53), (-0.595, 0.42), (-0.60, 0.31), (-0.60, 0.24)],
@@ -279,7 +279,10 @@ log('surface detail mm mean/max', round(float(np.abs(det).mean() * 1000), 2), ro
 log('body quads', len(body.data.polygons))
 
 # ------------------------------------------------------------------ 4. keep the breed model's head untouched (UVs, eyes, ears, mouth) and union it on
-src.data.transform(Matrix.Translation((HX * S, 0, HZ * S))); src.data.update()
+_piv = Vector((P['head_cut'] * S * P['length'], 0, 0.72 * S))
+T_HEAD = Matrix.Translation((HX * S, 0, HZ * S)) @ Matrix.Translation(_piv) @ Matrix.Scale(P.get('head_scale', 1.0), 4) @ Matrix.Translation(-_piv)
+src.data.transform(T_HEAD); src.data.update()
+json.dump({'T': [list(r) for r in T_HEAD]}, open(os.path.join(OUT, 'basedog_%s_head.json' % BREED), 'w'))
 bm = bmesh.new(); bm.from_mesh(src.data)
 # the source's two halves meet along the mirror plane without sharing vertices: weld them (a hard line down the face)
 _mv = [v for v in bm.verts if abs(v.co.y) < 0.0015 and v.co.x > cut - 0.05]
@@ -385,9 +388,13 @@ for _e in [e for e in _b.edges if e.is_boundary]:
     if len(grp) > 140 or (c.x > 0.54 * S and abs(abs(c.y) - 0.041 * S) < 0.025 and abs(c.z - (0.76 + HZ) * S) < 0.03): continue
     cv = _b.verts.new(c)
     for e in grp:
-        try: _b.faces.new((e.verts[0], e.verts[1], cv)); _nf += 1
+        a_, b_ = e.verts
+        nb = e.link_faces[0] if e.link_faces else None
+        if nb is not None:   # wind the new face against its neighbour, so normals stay outward (never recalc the whole mesh:
+            for lp in nb.loops:   # on the joined, non-manifold head that flips whole regions inward and the fur grows inside)
+                if lp.vert == a_ and lp.link_loop_next.vert == b_: a_, b_ = b_, a_; break
+        try: _b.faces.new((a_, b_, cv)); _nf += 1
         except ValueError: pass
-bmesh.ops.recalc_face_normals(_b, faces=_b.faces)
 _b.to_mesh(dog.data); _b.free(); dog.data.update()
 for p in dog.data.polygons: p.use_smooth = True
 log('openings fan-closed faces', _nf)
@@ -522,9 +529,9 @@ if DO_CLAY:
     shot('pose', (1.6, 2.2, 0.7), (0.05, 0, 0.45), 50)
     shot('pose_side', (0.02, 3.4, 0.48), (0.02, 0, 0.45), 50)
     dog.data.materials[0] = coat_mat   # the posed copy carries the coat texture, not the clay
-    # the fur script finds the nose and eyes by position, so the posed fur copy keeps the head straight (paw lift only)
-    for bn in ('neck_1', 'neck_2', 'head'): pb[bn].rotation_quaternion = (1, 0, 0, 0)
-    bpy.context.view_layer.update()
+    # the fur script reads the turned head through this matrix (pose deform of the head bone after the rest placement)
+    _D = pb['head'].matrix @ arm_data.bones['head'].matrix_local.inverted()
+    json.dump({'T': [list(r) for r in (arm.matrix_world @ _D @ T_HEAD)]}, open(os.path.join(OUT, 'basedog_%s_pose_head.json' % BREED), 'w'))
     for o in sc.objects: o.select_set(False)
     dog.select_set(True); nails.select_set(True); bpy.context.view_layer.objects.active = dog
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'basedog_%s_pose.glb' % BREED), use_selection=True, export_skins=False,
