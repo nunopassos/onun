@@ -1,7 +1,7 @@
 # Guardiões: first Tripo models, check of 14 Dec 2026
 
 Files (in `models/`): `castro_laboreiro_static.glb`, `castro_laboreiro_walk.glb`,
-`transmontano_static.glb`, `transmontano_walk.glb`, decompressed from the Tripo
+`transmontano_static_v1.glb`, `transmontano_walk_v1.glb` (v1, replaced by v3 below), decompressed from the Tripo
 meshopt exports kept in `models/source/`. Textures (colour, normal, roughness) kept.
 The models stay at Tripo's size (1 unit long). The scale factors below give real size in metres.
 
@@ -47,3 +47,36 @@ Both play in Blender, but **neither plays cleanly**:
 - **Castro:** the front legs twist and fold back under the chest with a knot at the wrist. Feet sink up to 4 cm into the ground in some frames.
 - **Transmontano:** a hind leg stretches like rubber forward under the belly, and the inner legs are smeared brown. The head stays turned to the side the whole walk. Feet sink up to 1 cm.
 - Good enough to judge size and rhythm, but not to ship. Fix in a proper rig (Blender or Mixamo-style), or regenerate from a straight side-on standing image.
+
+---
+
+# Transmontano v3 (15 Dec 2026): the new main Transmontano
+
+Built from a cut-out side-on show photo. Files: `models/source/transmontano_v3_static_meshopt.glb` (Tripo export),
+`models/transmontano_v3.glb` (decompressed, 45 MB, 1.43 M triangles, no rig), `previews/transmontano_v3_turnaround.png`,
+`previews/size_comparison.png` (Castro + v3). The v1 files now end in `_v1`.
+
+## Measurements
+| | Transmontano v3 (M) |
+|---|---|
+| Orientation | Same as the others: faces −Y, upright, head straight ✓ |
+| Tripo height (top of head), units | 0.690 |
+| Tripo withers, units | 0.60 (the topline is level, and the withers are not prominent) |
+| **Scale factor** | **1.333** |
+| Real height to top of head | 0.92 m |
+| Nose to tail base | ≈1.18 m (the tail root is hidden in the fused tail, ±3 cm) |
+| Body length (point of shoulder to point of buttock) | ≈0.92–0.93 m |
+| Body length : withers | **≈1.16**: longer than the standard's "almost square" (≈1.0–1.05). Reads like a 7:6 dog. |
+| Elbow height : withers | ≈0.52 (just over half) |
+| Body width (widest) | 0.34 m, too narrow for a 60–75 kg mastiff |
+
+## Flaws
+- **Tail fused to the back of the right hind leg** (the expected flaw). There is no free tail. A dark slab runs from the croup down to the foot, and it does not show from behind.
+- **Body much too narrow** (front and top views): a thin chest and thin legs, as if the photo were stretched into depth. It should be broad and heavy.
+- **Too long for the standard** (about 1.16 against "almost square").
+- **The eyes are blue with red-pink rims.** They should be honey brown with black lids. There is also a red-pink smear on the bridge of the nose and the lips.
+- **Under the jaw is a flat white shelf with a straight cut edge**, left from the photo cut-out.
+- **Torn flaps and spikes hang from the chest** between the front legs. Smaller ragged bits hang under the belly.
+- The topline has a ragged, hairy fringe along the back (reads as fur, acceptable).
+- Coat: mostly black body with white chest, legs and blaze. The standard asks for white *with* dark patches, and solid-looking black bodies read the other way round. Acceptable as a strongly marked dog, but not the "white with black patches" hero look.
+- **Good:** all four feet on the ground, head straight, no people, hands, leads or background pieces, no holes seen, and the unseen right side matches the left well.
