@@ -115,3 +115,34 @@ Previews: `previews/transmontano_v4_turnaround.png`, `previews/size_comparison.p
 - Eyes: honey to amber iris ✓, but with droopy red-pink lower lids (haws). The standard asks for black lids.
 - Tongue hanging out: fine for an idle pose, but it is baked into the mesh.
 - **Good:** coat white with brindle patches (allowed by the standard), free tail of the right length, all four feet on the ground, no handler, lead or background pieces, no holes seen, and a convincing broad head and ears.
+
+---
+
+# Transmontano v4 fixed (15 Dec 2026): the main Transmontano from now on
+
+File: `models/transmontano_v4_fixed.glb` (56 MB, 1.73 M triangles, made from `transmontano_v4_lite.glb`, which is left untouched).
+Script: `blender/fix_transmontano_v4.mjs` (Node + glTF-Transform; it edits the mesh directly, because Blender's importer is very slow on meshes this big).
+Previews: `previews/transmontano_v4_fixed_turnaround.png` and `previews/size_comparison.png` (Castro + v4 fixed). The previous comparison is now `size_comparison_v4.png`.
+
+## What was done
+1. **Spine straightened.** The back bowed up to 9 cm (Tripo units) sideways. Each slice along the body is shifted so the spine runs straight down the centre line. The legs move with their slice.
+2. **Head and neck turned to look straight ahead.** The head is rotated 57° about a pivot at the base of the neck, blended in softly over the neck (no tearing). The angle was chosen automatically where the nose reaches furthest forward. After the turn the nose tip sits on the centre line (x = 0.001).
+3. **Right side rebuilt as a mirror of the photographed left side** (geometry and texture). The "zip" seam ridge and the invented beige right side are gone. Triangles crossing the centre plane are kept and snapped to it, and normals on the plane are flattened, so there is no crack or dark line along the join. The tail is not mirrored (it stays single and hangs to the left).
+4. **Grey stripe along the spine removed.** A 2.2 cm band on the centre line takes its colour from the coat just beside it.
+
+## Measurements (withers still 0.80 m, scale 1.264; the topline was not touched)
+| | v4 fixed |
+|---|---|
+| Height to top of head | 0.84 m |
+| Body length (point of shoulder to point of buttock) | ≈0.87 m (now measured straight) |
+| Body length : withers | **≈1.09**: close to "almost square" (the standard means ≈1.0–1.05); v3 was 1.16 |
+| Torso width | 0.25 m at the withers, 0.30 m at mid-body, 0.35 m at the hips (symmetrical now) |
+| Elbow height : withers | ≈0.51 |
+| Tail | Single and free. The tip stops about 10 cm above the hock ✓ |
+
+## Not fixed / still visible
+- **Belly and chest fur spikes**, and spiky fringes on the back edges of the thighs: not trimmed. Deleting them by rule also cut real surface (tried, then dropped). They need hand cleanup in Blender sculpt mode.
+- **Red-pink lower eyelids**: not darkened. It needs a texture paint on the eye area, which I left for a hand pass.
+- **Croup about 3 cm higher than the withers**: not changed. Lowering it means shortening the hind legs or bending the spine, which is better done with a rig.
+- A small ridged mark on the rump just above the tail (the end of the old seam, now mirrored into a symmetric pattern), and a thin flap behind the right thigh (a sliver of the tail root that was mirrored). Both are small and seen only from behind.
+- The head now looks slightly down and forward. The face is symmetric but a little narrow at the eyes, a side effect of mirroring a head that was photographed at three-quarter view.
