@@ -1,0 +1,391 @@
+# Guardiões basedog: a reusable, scripted, rigged dog body (no paid base mesh).
+# Builds an anatomical armature and a muscle-blocked body from breed parameters, keeps an existing head
+# (the Tripo head of the breed model, with its texture), blends the join, rigs it and exports.
+#   Blender -b -P make_basedog.py -- <breed> <head_source.glb> <out_dir> [noclay]
+# Coordinates: metres, X forward (nose +X), Z up, Y = dog's left. Feet on Z=0.
+import bpy, bmesh, sys, os, math, json, time
+import numpy as np
+from mathutils import Vector, Matrix, Quaternion
+from mathutils.kdtree import KDTree
+
+argv = sys.argv[sys.argv.index('--') + 1:]
+BREED, HEAD_GLB, OUT = argv[0], argv[1], argv[2]
+DO_CLAY = 'noclay' not in argv
+FIT = 0.0 if 'nofit' in argv else 0.3   # how strongly the trunk is pulled toward the breed model
+os.makedirs(OUT, exist_ok=True)
+T0 = time.time()
+def log(*a): print('BASEDOG %6.1fs' % (time.time() - T0), *a, flush=True)
+
+# ------------------------------------------------------------------ breed parameters
+# Joint positions are side-view (x, z) for a standing dog, written for the Transmontano (FCI 368, male, withers 0.80 m)
+# and scaled for other breeds by withers height and length ratio. Leg joints carry their own lateral offset y.
+# Angles: shoulder (scapula/humerus) ~105 deg, elbow under the withers, near-vertical forearm, slightly sloped
+# pasterns, stifle ~120 deg, hock ~135 deg, sloping croup, tail hanging to just above the hock.
+BREEDS = {
+    'transmontano': dict(withers=0.80, length=1.0, width=1.0, head_cut=0.405,
+        spine=[(-0.45, 0.69), (-0.31, 0.735), (-0.18, 0.755), (0.00, 0.745), (0.17, 0.735), (0.26, 0.715)],
+        neck=[(0.24, 0.680), (0.345, 0.715), (0.445, 0.745)], head=[(0.445, 0.745), (0.665, 0.665)],
+        tail=[(-0.45, 0.69), (-0.53, 0.63), (-0.575, 0.53), (-0.595, 0.42), (-0.60, 0.31), (-0.60, 0.24)],
+        front=dict(y=0.125, scap=(0.15, 0.745), shoulder=(0.315, 0.565), elbow=(0.195, 0.420), carpus=(0.180, 0.115),
+                   fetlock=(0.195, 0.042), toe=(0.248, 0.014), ypaw=0.140),
+        hind=dict(y=0.115, ilium=(-0.20, 0.765), hip=(-0.335, 0.625), stifle=(-0.225, 0.420), hock=(-0.338, 0.170),
+                  fetlock=(-0.312, 0.042), toe=(-0.250, 0.014), ypaw=0.148),
+        # trunk masses: centre (x,z), semi-axes (a along x, b lateral, c vertical)
+        trunk=[((0.07, 0.615), (0.25, 0.150, 0.198)),   # rib cage, deep to the elbow
+               ((0.27, 0.605), (0.12, 0.135, 0.180)),   # forechest / prosternum
+               ((0.15, 0.680), (0.12, 0.115, 0.055)),   # withers and shoulder blades (metaball fields add up: keep it small)
+               ((-0.15, 0.655), (0.17, 0.125, 0.160)),  # loin, with tuck-up underneath
+               ((-0.34, 0.655), (0.14, 0.135, 0.150))], # pelvis / croup
+    ),
+}
+P = BREEDS[BREED]
+S = P['withers'] / 0.80
+def V2(xz, y=0.0):
+    return Vector((xz[0] * S * P['length'], y * S * P['width'], xz[1] * S))
+
+# ------------------------------------------------------------------ scene
+bpy.ops.wm.read_factory_settings(use_empty=True)
+sc = bpy.context.scene
+col = sc.collection
+
+# ------------------------------------------------------------------ 1. armature
+arm_data = bpy.data.armatures.new('basedog_rig'); arm = bpy.data.objects.new('basedog_rig', arm_data)
+col.objects.link(arm); bpy.context.view_layer.objects.active = arm
+bpy.ops.object.mode_set(mode='EDIT')
+EB = arm_data.edit_bones
+def bone(name, h, t, parent=None, connect=False, deform=True):
+    b = EB.new(name); b.head = h; b.tail = t; b.use_deform = deform
+    if parent: b.parent = EB[parent]; b.use_connect = connect
+    return b
+bone('root', Vector((0, 0, 0)), Vector((0, 0, 0.2)), deform=False)
+sp = P['spine']
+names = ['pelvis', 'lumbar_1', 'lumbar_2', 'thoracic_1', 'thoracic_2']
+prev = 'root'
+for i, n in enumerate(names):
+    bone(n, V2(sp[i]), V2(sp[i + 1]), prev, connect=(i > 0)); prev = n
+nk = P['neck']
+bone('neck_1', V2(nk[0]), V2(nk[1]), 'thoracic_2', True); bone('neck_2', V2(nk[1]), V2(nk[2]), 'neck_1', True)
+bone('head', V2(P['head'][0]), V2(P['head'][1]), 'neck_2', True)
+tl = P['tail']; prev = 'pelvis'
+for i in range(len(tl) - 1):
+    n = 'tail_%d' % (i + 1); bone(n, V2(tl[i]), V2(tl[i + 1]), prev, connect=(i > 0)); prev = n
+for side, sgn in (('L', 1), ('R', -1)):
+    f = P['front']; y = f['y'] * sgn; yp = f['ypaw'] * sgn
+    bone('scapula.' + side, V2(f['scap'], y * 0.8), V2(f['shoulder'], y), 'thoracic_2')
+    bone('humerus.' + side, V2(f['shoulder'], y), V2(f['elbow'], y), 'scapula.' + side, True)
+    bone('radius.' + side, V2(f['elbow'], y), V2(f['carpus'], yp), 'humerus.' + side, True)
+    bone('metacarpus.' + side, V2(f['carpus'], yp), V2(f['fetlock'], yp), 'radius.' + side, True)
+    bone('front_toes.' + side, V2(f['fetlock'], yp), V2(f['toe'], yp), 'metacarpus.' + side, True)
+    h = P['hind']; y = h['y'] * sgn; yp = h['ypaw'] * sgn
+    bone('ilium.' + side, V2(h['ilium'], y * 0.6), V2(h['hip'], y), 'pelvis', deform=False)
+    bone('femur.' + side, V2(h['hip'], y), V2(h['stifle'], y), 'pelvis')
+    bone('tibia.' + side, V2(h['stifle'], y), V2(h['hock'], yp), 'femur.' + side, True)
+    bone('metatarsus.' + side, V2(h['hock'], yp), V2(h['fetlock'], yp), 'tibia.' + side, True)
+    bone('hind_toes.' + side, V2(h['fetlock'], yp), V2(h['toe'], yp), 'metatarsus.' + side, True)
+bpy.ops.object.mode_set(mode='OBJECT')
+J = {b.name: (Vector(b.head_local), Vector(b.tail_local)) for b in arm_data.bones}
+def ang(a, b, c):  # angle at b in degrees
+    u = (a - b).normalized(); v = (c - b).normalized(); return math.degrees(math.acos(max(-1, min(1, u.dot(v)))))
+f = P['front']; h = P['hind']
+angles = dict(shoulder=ang(V2(f['scap']), V2(f['shoulder']), V2(f['elbow'])),
+              elbow=ang(V2(f['shoulder']), V2(f['elbow']), V2(f['carpus'])),
+              stifle=ang(V2(h['hip']), V2(h['stifle']), V2(h['hock'])),
+              hock=ang(V2(h['stifle']), V2(h['hock']), V2(h['fetlock'])))
+log('joint angles', {k: round(v) for k, v in angles.items()})
+
+# ------------------------------------------------------------------ 2. body blockout (metaballs = muscle masses), from the neck back
+mb = bpy.data.metaballs.new('body_mb'); mb.resolution = 0.006; mb.render_resolution = 0.006; mb.threshold = 0.6
+K = 0.574  # a lone element's surface sits at 0.574 x radius
+def ell(c, semi, rot=None, stiff=2.0):
+    e = mb.elements.new(); e.type = 'ELLIPSOID'; e.co = c; e.radius = 1.0; e.stiffness = stiff
+    e.size_x, e.size_y, e.size_z = (s / K for s in semi)
+    if rot is not None: e.rotation = rot
+    return e
+def seg_ell(a, b, r_a, r_b, lat=1.0, n=None, shift=None):
+    # a chain of balls along a bone, radius tapering r_a -> r_b (lat scales lateral thickness)
+    L = (b - a).length; n = n or max(2, int(L / (0.6 * min(r_a, r_b))) + 1)
+    q = (b - a).to_track_quat('X', 'Z')
+    for i in range(n):
+        t = i / (n - 1); r = r_a + (r_b - r_a) * t
+        c = a.lerp(b, t) + (shift(t) if shift else Vector())
+        ell(c, (r * 1.15, r * lat, r), rot=q)
+def mirror(fn):
+    for sgn in (1, -1): fn(sgn)
+
+for (cx, cz), (a, b, c) in P['trunk']:
+    ell(V2((cx, cz)), (a * S * P['length'], b * S * P['width'], c * S))
+# neck: thick, muscled, a modest single dewlap under the throat; it runs on into the kept head
+nk = [V2(p) for p in P['neck']]
+seg_ell(nk[0], nk[1], 0.100 * S, 0.090 * S, lat=0.95)
+seg_ell(nk[1], nk[2] + Vector((0.02, 0, 0)), 0.090 * S, 0.080 * S, lat=0.95)
+ell(V2((0.37, 0.615)), (0.07 * S, 0.075 * S, 0.06 * S))       # dewlap
+# tail
+tv = [V2(p) for p in P['tail']]
+for i in range(len(tv) - 1):
+    r0 = 0.040 - 0.022 * i / (len(tv) - 1); r1 = 0.040 - 0.022 * (i + 1) / (len(tv) - 1)
+    seg_ell(tv[i], tv[i + 1], r0 * S, r1 * S, lat=0.9)
+
+def paw(sgn, fetlock, toe, ypaw, front=True):
+    # four weight-bearing toes, a big pad behind them, nails as a separate mesh; dewclaw on the front inside
+    fx, fz = fetlock.x, fetlock.z; tx = toe.x
+    ell(Vector((fx + 0.010 * S, ypaw, 0.030 * S)), (0.046 * S, 0.042 * S, 0.030 * S))                 # metacarpal pad block
+    toes = [(-0.028, 0.036), (-0.0095, 0.047), (0.0095, 0.047), (0.028, 0.036)]
+    tips = []
+    for dy, dx in toes:
+        c = Vector((fx + dx * S, ypaw + dy * S * sgn, 0.020 * S))
+        ell(c, (0.024 * S, 0.016 * S, 0.021 * S)); tips.append(c)
+    if front:
+        ell(Vector((fx - 0.012 * S, ypaw - 0.022 * sgn * S, 0.075 * S)), (0.010 * S, 0.008 * S, 0.012 * S))  # dewclaw
+        tips.append(Vector((fx - 0.012 * S, ypaw - 0.022 * sgn * S, 0.075 * S)))
+    return tips
+
+NAIL_TIPS = []
+def legs(sgn):
+    f = P['front']; y = f['y'] * sgn; yp = f['ypaw'] * sgn
+    sc_, sh, el, ca, fe, to = (V2(f[k], y if k in ('shoulder', 'elbow') else (y * 0.8 if k == 'scap' else yp))
+                               for k in ('scap', 'shoulder', 'elbow', 'carpus', 'fetlock', 'toe'))
+    seg_ell(sc_, sh, 0.060 * S, 0.072 * S, lat=0.55)                                    # scapula + shoulder muscles
+    seg_ell(sh, el, 0.074 * S, 0.058 * S, lat=0.75)                                     # upper arm
+    ell(V2((f['elbow'][0] + 0.03, f['elbow'][1] + 0.075), y * 0.98), (0.07 * S, 0.048 * S, 0.085 * S))   # triceps mass
+    seg_ell(el, ca, 0.056 * S, 0.040 * S, lat=0.85, shift=lambda t: Vector((0.008 * S * math.sin(math.pi * t), 0, 0)))  # forearm
+    ell(el + Vector((-0.035 * S, 0, -0.005 * S)), (0.022 * S, 0.02 * S, 0.024 * S))     # olecranon (point of elbow)
+    seg_ell(ca, fe, 0.040 * S, 0.036 * S, lat=0.9)                                      # pastern
+    NAIL_TIPS.extend(paw(sgn, fe, to, yp, True))
+    h = P['hind']; y = h['y'] * sgn; yp = h['ypaw'] * sgn
+    hp, st, hk, fe, to = (V2(h[k], y if k in ('hip', 'stifle') else yp) for k in ('hip', 'stifle', 'hock', 'fetlock', 'toe'))
+    ell(V2((-0.305, 0.555), y * 0.95), (0.135 * S, 0.075 * S, 0.150 * S))              # thigh (biceps femoris, quads)
+    seg_ell(hp, st, 0.075 * S, 0.060 * S, lat=0.9)
+    seg_ell(st, hk, 0.062 * S, 0.036 * S, lat=0.8)                                     # gaskin / second thigh
+    ell(V2((-0.300, 0.335), yp * 0.97), (0.050 * S, 0.038 * S, 0.085 * S))             # gastrocnemius bulge
+    ell(hk + Vector((-0.018 * S, 0, 0.004 * S)), (0.020 * S, 0.018 * S, 0.026 * S))     # point of hock
+    seg_ell(hk, fe, 0.036 * S, 0.034 * S, lat=0.85)
+    NAIL_TIPS.extend(paw(sgn, fe, to, yp, False))
+mirror(legs)
+body_mb = bpy.data.objects.new('body_mb', mb); col.objects.link(body_mb)
+bpy.context.view_layer.update()
+dg = bpy.context.evaluated_depsgraph_get()
+body_me = bpy.data.meshes.new_from_object(body_mb.evaluated_get(dg))
+body = bpy.data.objects.new('body', body_me); col.objects.link(body)
+bpy.data.objects.remove(body_mb)
+log('body blockout verts', len(body_me.vertices))
+
+# ------------------------------------------------------------------ 3. the body as a clean quad surface, fitted gently to the real dog
+def arrays(o):
+    n = len(o.data.vertices); c = np.empty(n * 3, np.float32); o.data.vertices.foreach_get('co', c); return c.reshape(-1, 3)
+def vgroup(o, name, w):
+    g = o.vertex_groups.new(name=name)
+    for lev in np.linspace(0.05, 1.0, 20):
+        idx = np.nonzero((w > lev - 0.05) & (w <= lev + 1e-6))[0].tolist()
+        if idx: g.add(idx, float(lev), 'REPLACE')
+    return g
+def ss(a, b, t):
+    t = np.clip((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+def apply_mod(o, m):
+    for ob in sc.objects: ob.select_set(False)
+    o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier=m.name)
+
+for o in sc.objects: o.select_set(False)
+body.select_set(True); bpy.context.view_layer.objects.active = body
+body.data.remesh_voxel_size = 0.004; bpy.ops.object.voxel_remesh()      # even quads over the whole body
+cut = P['head_cut'] * S * P['length']
+co = arrays(body); x, y, z = co.T
+vgroup(body, 'smooth_body', ss(0.035, 0.07, z))
+m = body.modifiers.new('sm', 'SMOOTH'); m.factor = 0.5; m.iterations = 10; m.vertex_group = 'smooth_body'; apply_mod(body, m)
+
+# the breed model (source of the head, and of the real trunk volume)
+bpy.ops.import_scene.gltf(filepath=HEAD_GLB)
+src = [o for o in sc.objects if o.type == 'MESH' and o.name != 'body'][0]; src.name = 'source'
+bm = bmesh.new(); bm.from_mesh(src.data); bm.transform(src.matrix_world)
+bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+bm.to_mesh(src.data); bm.free(); src.matrix_world = Matrix.Identity(4)
+# a heavily smoothed copy is the fitting target, so the AI model's lumps are not copied over
+fit_t = src.copy(); fit_t.data = src.data.copy(); fit_t.name = 'fit_target'; col.objects.link(fit_t)
+m = fit_t.modifiers.new('sm', 'SMOOTH'); m.factor = 0.8; m.iterations = 40; apply_mod(fit_t, m)
+co = arrays(body); x, y, z = co.T
+w_fit = FIT * ss(0.44, 0.62, z) * (1 - ss(cut - 0.06, cut, x)) * ss(-0.50, -0.44, x)
+vgroup(body, 'fit_trunk', w_fit)
+m = body.modifiers.new('fit', 'SHRINKWRAP'); m.target = fit_t; m.wrap_method = 'NEAREST_SURFACEPOINT'; m.vertex_group = 'fit_trunk'; apply_mod(body, m)
+m = body.modifiers.new('sm2', 'SMOOTH'); m.factor = 0.5; m.iterations = 6; m.vertex_group = 'smooth_body'; apply_mod(body, m)
+bpy.data.objects.remove(fit_t)
+log('body quads', len(body.data.polygons))
+
+# ------------------------------------------------------------------ 4. keep the breed model's head untouched (UVs, eyes, ears, mouth) and union it on
+bm = bmesh.new(); bm.from_mesh(src.data)
+kill = [f_ for f_ in bm.faces if f_.calc_center_median().x < cut or f_.calc_center_median().z < 0.52 * S]
+bmesh.ops.delete(bm, geom=kill, context='FACES')
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+# the original head surface is kept exactly as it is (ears, tongue, eyelids, UVs); a hole-filled copy is used
+# only to shape the union where the new neck meets it
+head_orig_me = bpy.data.meshes.new('head_orig'); bm.to_mesh(head_orig_me)
+bmesh.ops.holes_fill(bm, edges=bm.edges, sides=0)
+head_me = bpy.data.meshes.new('head_part'); bm.to_mesh(head_me); bm.free()
+head = bpy.data.objects.new('head_part', head_me); col.objects.link(head)
+mat = src.data.materials[0]; head_me.materials.append(mat)
+# one watertight surface: voxel union of body + head, then snap the head region back onto the original
+# head wherever the two are within 3 mm (restores lips, eyelids, nose; ears are never pulled because they are far)
+head_core_me = head_me.copy()
+for o in sc.objects: o.select_set(False)
+body.select_set(True); head.select_set(True); bpy.context.view_layer.objects.active = body
+bpy.ops.object.join()
+body.data.remesh_voxel_size = 0.0026; bpy.ops.object.voxel_remesh()
+log('voxel union verts', len(body.data.vertices))
+from mathutils.bvhtree import BVHTree
+hb = bmesh.new(); hb.from_mesh(head_core_me)
+bvh = BVHTree.FromBMesh(hb)
+co = arrays(body); x, y, z = co.T
+t = time.time(); moved = 0
+for i in np.nonzero(x > cut - 0.03)[0]:
+    loc, nrm, fi, d = bvh.find_nearest(Vector(co[i].tolist()), 0.004)
+    if loc is not None:
+        wgt = float(ss(cut - 0.03, cut - 0.005, x[i]))
+        co[i] = co[i] * (1 - wgt) + np.array(loc) * wgt; moved += 1
+body.data.vertices.foreach_set('co', co.reshape(-1)); body.data.update(); hb.free()
+log('head snap verts', moved, 'seconds', round(time.time() - t, 1))
+body.data.materials.clear(); body.data.materials.append(mat)
+body.data.uv_layers.new(name='UVMap')
+t = time.time()
+m = body.modifiers.new('uv', 'DATA_TRANSFER'); m.object = src; m.use_loop_data = True
+m.data_types_loops = {'UV'}; m.loop_mapping = 'POLYINTERP_NEAREST'; apply_mod(body, m)
+log('uv transfer seconds', round(time.time() - t, 1))
+# swap the voxel head for the original head: drop voxel faces in front of the cut, join the original, weld the seam
+# (a voxel face is dropped where the original head surface lies within 4 mm of it; where the new neck is wider than
+#  the old neck stub the voxel surface stays, so the union is closed)
+_ob = bmesh.new(); _ob.from_mesh(head_orig_me); _obvh = BVHTree.FromBMesh(_ob)
+bm = bmesh.new(); bm.from_mesh(body.data)
+def _dup(c):
+    if c.x < cut - 0.01: return False
+    hit = _obvh.find_nearest(c, 0.004); return hit[0] is not None
+bmesh.ops.delete(bm, geom=[f_ for f_ in bm.faces if _dup(f_.calc_center_median())], context='FACES')
+_ob.free()
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+bm.to_mesh(body.data); bm.free()
+ho = bpy.data.objects.new('head_orig', head_orig_me); col.objects.link(ho); head_orig_me.materials.append(mat)
+if head_orig_me.uv_layers: head_orig_me.uv_layers[0].name = 'UVMap'
+for o in sc.objects: o.select_set(False)
+body.select_set(True); ho.select_set(True); bpy.context.view_layer.objects.active = body
+bpy.ops.object.join()
+bm = bmesh.new(); bm.from_mesh(body.data)
+edge_v = list({v for e in bm.edges if e.is_boundary for v in e.verts if v.co.x > cut - 0.02})
+n0 = len(bm.verts); bmesh.ops.remove_doubles(bm, verts=edge_v, dist=0.004)
+log('seam welded verts', n0 - len(bm.verts))
+_holes = [e for e in bm.edges if e.is_boundary and e.verts[0].co.x > cut - 0.04 and e.verts[0].co.x < cut + 0.06]
+_r = bmesh.ops.holes_fill(bm, edges=_holes, sides=80)
+log('seam holes filled', len(_r['faces']))
+bm.to_mesh(body.data); bm.free()
+dog = body; dog.name = 'dog'
+# soften the join ring: smooth only the body-side vertices near the cut
+co = arrays(dog); x, y, z = co.T
+seam = ss(cut - 0.05, cut - 0.005, x) * (1 - ss(cut + 0.005, cut + 0.03, x))
+vgroup(dog, 'seam', seam)
+m = dog.modifiers.new('sm3', 'SMOOTH'); m.factor = 0.5; m.iterations = 6; m.vertex_group = 'seam'; apply_mod(dog, m)
+for p in dog.data.polygons: p.use_smooth = True
+log('final dog verts', len(dog.data.vertices), 'faces', len(dog.data.polygons))
+
+# nails: small dark claws at each toe tip (separate mesh, parented to the toe bones)
+nails_bm = bmesh.new()
+for c in NAIL_TIPS:
+    is_dew = c.z > 0.05
+    d = Vector((1, 0, -0.55 if not is_dew else -1.2)).normalized()
+    base = c + Vector((0.013 * S, 0, -0.004 * S)) if not is_dew else c + Vector((0, 0, -0.006))
+    r = bmesh.ops.create_cone(nails_bm, cap_ends=True, segments=8, radius1=0.0048 * S, radius2=0.0006, depth=0.016 * S)
+    mtx = Matrix.Translation(base + d * 0.008 * S) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+    bmesh.ops.transform(nails_bm, matrix=mtx, verts=r['verts'])
+nails_me = bpy.data.meshes.new('nails'); nails_bm.to_mesh(nails_me); nails_bm.free()
+nails = bpy.data.objects.new('nails', nails_me); col.objects.link(nails)
+nm = bpy.data.materials.new('nail'); nm.use_nodes = True
+nb = nm.node_tree.nodes['Principled BSDF']; nb.inputs['Base Color'].default_value = (0.03, 0.025, 0.022, 1); nb.inputs['Roughness'].default_value = 0.35
+nails_me.materials.append(nm)
+
+# ------------------------------------------------------------------ 5. rig: distance-based skin weights (bone heat fails on this dense mesh)
+def bone_weights(co, sidemask=True):
+    bones = [b for b in arm_data.bones if b.use_deform]
+    W = np.zeros((len(co), len(bones)), np.float32)
+    for j, b in enumerate(bones):
+        h = np.array(b.head_local); t = np.array(b.tail_local); d = t - h; L2 = max(d @ d, 1e-9)
+        u = np.clip(((co - h) @ d) / L2, 0, 1)
+        dist = np.linalg.norm(co - (h + u[:, None] * d), axis=1)
+        w = 1.0 / (dist + 0.012) ** 4
+        if b.name.endswith('.L'): w *= (co[:, 1] > -0.01)
+        if b.name.endswith('.R'): w *= (co[:, 1] < 0.01)
+        if b.name.startswith('tail'): w *= (co[:, 0] < -0.40 * S)
+        if b.name in ('head',): w *= (co[:, 0] > 0.40 * S)
+        W[:, j] = w
+    # keep the 3 strongest, normalise
+    idx = np.argsort(-W, axis=1)[:, :3]
+    top = np.take_along_axis(W, idx, 1); top /= top.sum(1, keepdims=True) + 1e-12
+    return bones, idx, top
+def bind(o):
+    co = arrays(o) @ np.array(o.matrix_world)[:3, :3].T + np.array(o.matrix_world)[:3, 3]
+    bones, idx, top = bone_weights(co)
+    for j, b in enumerate(bones):
+        g = o.vertex_groups.new(name=b.name)
+        for k in range(3):
+            sel = np.nonzero((idx[:, k] == j) & (top[:, k] > 0.01))[0]
+            # group by rounded weight to keep the python calls few
+            wq = np.round(top[sel, k], 2)
+            for wv in np.unique(wq):
+                g.add(sel[wq == wv].tolist(), float(wv), 'ADD')
+    md = o.modifiers.new('rig', 'ARMATURE'); md.object = arm
+    o.parent = arm
+t = time.time()
+bind(dog); bind(nails)
+log('skin weights seconds', round(time.time() - t, 1))
+
+# measurements against the standard
+co = arrays(dog); x, y, z = co.T
+withers = z[(np.abs(x - 0.17 * S) < 0.03) & (np.abs(y) < 0.03)].max()
+front_pt = x[(z > 0.5 * S) & (z < 0.65 * S) & (x < cut)].max()
+rear_pt = x[(z > 0.5 * S) & (z < 0.68 * S) & (np.abs(y) > 0.06)].min()
+chest_bottom = z[(np.abs(x - 0.18 * S) < 0.02) & (np.abs(y) < 0.04)].min()
+meas = dict(withers=float(withers), body_length=float(front_pt - rear_pt), length_ratio=float((front_pt - rear_pt) / withers),
+            chest_bottom=float(chest_bottom), chest_depth_ratio=float((withers - chest_bottom) / withers),
+            elbow_height=float(J['humerus.L'][1].z), elbow_ratio=float(J['humerus.L'][1].z / withers),
+            tail_tip=float(J['tail_%d' % (len(tl) - 1)][1].z), hock=float(J['tibia.L'][1].z), **{k + '_angle': round(v, 1) for k, v in angles.items()})
+log('MEASURE', json.dumps({k: (round(v, 3) if isinstance(v, float) else v) for k, v in meas.items()}))
+json.dump(meas, open(os.path.join(OUT, BREED + '_measure.json'), 'w'), indent=1)
+
+# ------------------------------------------------------------------ export (rest pose) + blend
+bpy.data.objects.remove(src)
+for o in sc.objects: o.select_set(o.name in ('dog', 'nails'))
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'basedog_%s.glb' % BREED), use_selection=True, export_skins=False,
+                          export_apply=False, export_yup=True, export_image_format='JPEG')
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'basedog_%s.blend' % BREED), compress=True)
+log('saved')
+
+# ------------------------------------------------------------------ clay renders: side, three-quarter, pose test
+if DO_CLAY:
+    clay = bpy.data.materials.new('clay'); clay.use_nodes = True
+    cb = clay.node_tree.nodes['Principled BSDF']; cb.inputs['Base Color'].default_value = (0.55, 0.52, 0.48, 1); cb.inputs['Roughness'].default_value = 0.6
+    dog.data.materials[0] = clay
+    bpy.ops.mesh.primitive_plane_add(size=20); fl = bpy.context.object
+    fm = bpy.data.materials.new('floor'); fm.use_nodes = True; fm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.25, 0.25, 0.25, 1)
+    fl.data.materials.append(fm)
+    wd = bpy.data.worlds.new('w'); wd.use_nodes = True; wd.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.35; sc.world = wd
+    sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); col.objects.link(sun)
+    sun.data.energy = 3.5; sun.data.angle = math.radians(8); sun.rotation_euler = (math.radians(50), 0, math.radians(-30))
+    sc.render.engine = 'CYCLES'
+    prefs = bpy.context.preferences.addons['cycles'].preferences; prefs.compute_device_type = 'METAL'; prefs.get_devices()
+    for d in prefs.devices: d.use = (d.type == 'METAL')
+    sc.cycles.device = 'GPU'; sc.cycles.samples = 64; sc.cycles.use_denoising = True
+    sc.view_settings.view_transform = 'AgX'
+    sc.render.resolution_x = 1400; sc.render.resolution_y = 933
+    def shot(name, loc, target, lens):
+        c = bpy.data.cameras.new(name); c.lens = lens
+        o = bpy.data.objects.new(name, c); col.objects.link(o); o.location = loc
+        o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+        sc.camera = o; sc.render.filepath = os.path.join(OUT, 'clay_%s.png' % name)
+        bpy.ops.render.render(write_still=True); log('clay', name)
+    shot('side', (0.02, -3.4, 0.48), (0.02, 0, 0.45), 50)
+    shot('threequarter', (1.9, -1.9, 0.75), (0.0, 0, 0.45), 50)
+    # pose test: head turned toward camera and lowered a little, front-left paw lifted
+    pb = arm.pose.bones
+    def rot_world(bn, axis, deg):
+        b = arm_data.bones[bn]; R = Matrix.Rotation(math.radians(deg), 3, axis)
+        Lm = b.matrix_local.to_3x3()
+        pb[bn].rotation_mode = 'QUATERNION'
+        pb[bn].rotation_quaternion = (Lm.inverted() @ R @ Lm).to_quaternion() @ pb[bn].rotation_quaternion
+    rot_world('neck_1', 'Y', 6); rot_world('neck_2', 'Z', 14); rot_world('head', 'Z', 12); rot_world('head', 'Y', 8)
+    rot_world('humerus.L', 'Y', -22); rot_world('radius.L', 'Y', -55); rot_world('metacarpus.L', 'Y', 35)
+    bpy.context.view_layer.update()
+    shot('pose', (1.6, 2.2, 0.7), (0.05, 0, 0.45), 50)
+log('done')
