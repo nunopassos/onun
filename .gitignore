@@ -2,3 +2,6 @@
 .DS_Store
 5-last-carnival-parked/asset-lab/last_carnival.blend
 *.blend1
+
+# Guardiões: full-resolution Transmontano v4 (147 MB, over the GitHub limit). Rebuild: npx @gltf-transform/cli dequantize models/source/transmontano_v4_static_meshopt.glb models/transmontano_v4.glb
+6-guardioes/models/transmontano_v4.glb

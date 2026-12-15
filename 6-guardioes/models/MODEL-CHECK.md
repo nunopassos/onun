@@ -80,3 +80,38 @@ Built from a cut-out side-on show photo. Files: `models/source/transmontano_v3_s
 - The topline has a ragged, hairy fringe along the back (reads as fur, acceptable).
 - Coat: mostly black body with white chest, legs and blaze. The standard asks for white *with* dark patches, and solid-looking black bodies read the other way round. Acceptable as a strongly marked dog, but not the "white with black patches" hero look.
 - **Good:** all four feet on the ground, head straight, no people, hands, leads or background pieces, no holes seen, and the unseen right side matches the left well.
+
+---
+
+# Transmontano v4 (15 Dec 2026): the new main Transmontano
+
+Built from Commons "Transmontanogado-brindle&white4.jpg" (Canarian, CC BY-SA 4.0, handler cut out). See `reference/README.md`.
+Files: `models/source/transmontano_v4_static_meshopt.glb` (Tripo export, 29 MB);
+`models/transmontano_v4_lite.glb` (decompressed and reduced to 1.5 M triangles, 49 MB, **the one to use**);
+`models/transmontano_v4.glb` (full 5 M triangles, 147 MB, **kept on the Mac only**, over the GitHub limit and gitignored; the command to rebuild it is in `.gitignore`).
+Previews: `previews/transmontano_v4_turnaround.png`, `previews/size_comparison.png` (Castro + v4). The v3 comparison is now `size_comparison_v3.png`.
+
+## Measurements
+| | Transmontano v4 (M) |
+|---|---|
+| Tripo height (top of head), units | 0.669 |
+| Tripo withers, units | 0.633 |
+| **Scale factor** | **1.264** |
+| Real height to top of head | 0.85 m (head held low) |
+| Croup height | ≈0.83 m, **about 3 cm higher than the withers** |
+| Body length (point of shoulder to point of buttock) | ≈0.89–0.93 m (read from the 10 cm grid; the turned head hides the chest a little) |
+| Body length : withers | **≈1.1–1.16**, still longer than "almost square" (≈1.0–1.05) |
+| Elbow height : withers | ≈0.51 (just over half) |
+| Torso width (above the elbows) | 0.24–0.29 m, 0.33 m at the hips. Better than v3 (which was paper-thin), still on the slim side for 60–75 kg |
+| Nose to tail base | not a true value: the head is turned |
+| Tail | Free and hanging. About 0.45 m along the curve. The tip stops about 10 cm **above** the hock ✓ (standard: does not reach the hock) |
+
+## Flaws
+- **The head is turned about 70° to the dog's left** (looking at the camera, as in the photo), and the spine curves slightly to follow it. Needs re-posing for a game "neutral" pose.
+- **A ragged "zip" ridge runs down the right flank and thigh**: the seam where the invented right side meets the photo side. It is very visible from behind.
+- **The right side (unseen in the photo) is invented**: an even beige brindle with little white, and it does not match the left side's clear white-and-brindle pattern. A grey stripe runs along the spine.
+- **Ragged fringe under the belly and chest** (fur strands turned into thin hanging spikes), worse than v3.
+- The croup sits higher than the withers (≈3 cm). The standard wants a level topline.
+- Eyes: honey to amber iris ✓, but with droopy red-pink lower lids (haws). The standard asks for black lids.
+- Tongue hanging out: fine for an idle pose, but it is baked into the mesh.
+- **Good:** coat white with brindle patches (allowed by the standard), free tail of the right length, all four feet on the ground, no handler, lead or background pieces, no holes seen, and a convincing broad head and ears.
