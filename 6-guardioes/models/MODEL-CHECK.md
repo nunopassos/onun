@@ -146,3 +146,52 @@ Previews: `previews/transmontano_v4_fixed_turnaround.png` and `previews/size_com
 - **Croup about 3 cm higher than the withers**: not changed. Lowering it means shortening the hind legs or bending the spine, which is better done with a rig.
 - A small ridged mark on the rump just above the tail (the end of the old seam, now mirrored into a symmetric pattern), and a thin flap behind the right thigh (a sliver of the tail root that was mirrored). Both are small and seen only from behind.
 - The head now looks slightly down and forward. The face is symmetric but a little narrow at the eyes, a side effect of mirroring a head that was photographed at three-quarter view.
+
+# basedog Transmontano (15 Dec 2026): our own scripted, rigged body with the v4 head
+
+A free, reusable dog body made by script (`blender/basedog/make_basedog.py`), not by an AI model. The breed is a set of numbers: joint positions, trunk masses, neck and head placement. The head (eyes, nose, ears, mouth, coat texture) is kept from Transmontano v4 fixed, moved 3 cm forward and 7 cm up, and joined onto the new neck. The fur comes from `blender/groom_test/groom_v3.py`, which follows the moved head (`hs=0.03,0.07`).
+
+- Master file: `blender/basedog/transmontano_master.blend` (22 MB). It holds the rigged body, the nails and the armature. The fur is not stored in it; the groom script grows the fur at render time.
+- Rebuild: `Blender -b -P make_basedog.py -- transmontano <v4_fixed.glb> <out_dir>`. The body takes about 15 s, the clay views and pose test about 12 s more.
+- Fur stills: `Blender -b -P groom_v3.py -- <out_dir>/basedog_transmontano.glb previews/groom_v3 final head,side,hero,warm nosmooth noseam hs=0.03,0.07`. Each still takes about 30-40 s at 1600 px; the dog has about 1.3 M hairs.
+- Pose test with fur: the same command on `basedog_transmontano_pose.glb`, with prefix `previews/groom_v3_pose`.
+
+## Measurements against FCI 368 (target in brackets)
+
+| | basedog | standard |
+|---|---|---|
+| Withers | 0.79-0.80 m | 0.80 m (male) |
+| Length : height | 1.05 | 1.0-1.05 |
+| Chest depth | 49 % of height, down to the elbow | about 50 % |
+| Elbow height | 53 % of height | just over half |
+| Shoulder angle | 107° | 105-110° |
+| Elbow / stifle / hock | 146° / 128° / 144° | |
+| Neck axis | 40° | about 40-45° |
+| Tail | reaches just above the hock | to the hock |
+
+## Rig
+
+Spine, neck (2 bones), head, 5-bone tail, and per leg: scapula, humerus, radius, metacarpus, toes / femur, tibia, metatarsus, toes. The weights are distance-based:
+- Each leg bone owns its own segment, so the lower legs are rigid.
+- The trunk, neck and tail blend softly over the surface.
+- The shoulder bones do not pull the chest front.
+- Left and right blend softly across the midline.
+- Deformation preserves volume (dual quaternion).
+
+The pose test (paw lifted with the carpus folded back, head turned) bends cleanly.
+
+## Better than v2 and v4
+
+- Real legs and paws: bony wrists and hocks, tendons, tight arched cat feet with knuckles, a front dewclaw and nails.
+- Poseable and ready to animate.
+- Leg fur tapers down to the paw.
+- No seam down the face, and no open gaps at the head join.
+
+## Still visible
+
+- **Brindle:** it reads a little too stripy from straight side-on. v2's patch edges are still more natural.
+- **Head:** it looks slightly small against the stronger neck, because it is the v4 head at its original scale.
+- **Flank detail:** the copied skin detail from v4 is mild, and the flank crease band is masked out.
+- **Pose test:** a little chest skin still stretches above the lifted elbow.
+- **Posed fur copy:** it keeps the head straight, because the groom finds the nose and eyes by position.
+- **Small gaps:** a few 2-6 edge slivers remain around the mouth and ear roots. They are hidden under fur.

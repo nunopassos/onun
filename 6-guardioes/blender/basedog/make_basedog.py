@@ -22,9 +22,9 @@ def log(*a): print('BASEDOG %6.1fs' % (time.time() - T0), *a, flush=True)
 # Angles: shoulder (scapula/humerus) ~105 deg, elbow under the withers, near-vertical forearm, slightly sloped
 # pasterns, stifle ~120 deg, hock ~135 deg, sloping croup, tail hanging to just above the hock.
 BREEDS = {
-    'transmontano': dict(withers=0.80, length=1.0, width=1.0, head_cut=0.405, head_shift=(0.03, 0.10),
+    'transmontano': dict(withers=0.80, length=1.0, width=1.0, head_cut=0.405, head_shift=(0.03, 0.07),
         spine=[(-0.45, 0.69), (-0.31, 0.735), (-0.18, 0.755), (0.00, 0.745), (0.17, 0.735), (0.26, 0.715)],
-        neck=[(0.22, 0.630), (0.335, 0.700), (0.445, 0.745)], head=[(0.445, 0.745), (0.665, 0.665)],
+        neck=[(0.225, 0.605), (0.335, 0.690), (0.445, 0.745)], head=[(0.445, 0.745), (0.665, 0.665)],
         tail=[(-0.45, 0.69), (-0.53, 0.63), (-0.575, 0.53), (-0.595, 0.42), (-0.60, 0.31), (-0.60, 0.24)],
         front=dict(y=0.125, scap=(0.18, 0.750), shoulder=(0.315, 0.565), elbow=(0.205, 0.420), carpus=(0.190, 0.115),
                    fetlock=(0.195, 0.042), toe=(0.248, 0.014), ypaw=0.140),
@@ -118,10 +118,10 @@ for (cx, cz), (a, b, c) in P['trunk']:
     ell(V2((cx, cz)), (a * S * P['length'], b * S * P['width'], c * S))
 # neck: thick, muscled, a modest single dewlap under the throat; it runs on into the kept head
 nk = [V2(p) for p in P['neck']]
-seg_ell(nk[0], nk[1], 0.082 * S, 0.072 * S, lat=0.86)
-seg_ell(nk[1], nk[2] + Vector((0.02, 0, 0)), 0.072 * S, 0.066 * S, lat=0.86)
-ell(V2((0.395 + HX, 0.640 + HZ)), (0.050 * S, 0.055 * S, 0.040 * S))       # modest dewlap, tucked up under the throat
-seg_ell(V2((0.290, 0.555)), V2((0.410 + HX, 0.655 + HZ)), 0.058 * S, 0.048 * S, lat=0.85)   # throat line rising forward
+seg_ell(nk[0], nk[1], 0.098 * S, 0.088 * S, lat=0.92)
+seg_ell(nk[1], nk[2] + Vector((0.02, 0, 0)), 0.088 * S, 0.078 * S, lat=0.92)
+ell(V2((0.395 + HX, 0.640 + HZ)), (0.060 * S, 0.060 * S, 0.045 * S))       # modest single dewlap, tucked up under the throat
+seg_ell(V2((0.290, 0.555)), V2((0.410 + HX, 0.655 + HZ)), 0.066 * S, 0.056 * S, lat=0.88)   # throat line rising forward
 # tail
 tv = [V2(p) for p in P['tail']]
 for i in range(len(tv) - 1):
@@ -355,6 +355,10 @@ co = arrays(dog); x, y, z = co.T
 seam = ss(cut - 0.05, cut - 0.005, x) * (1 - ss(cut + 0.005, cut + 0.03, x))
 vgroup(dog, 'seam', seam)
 m = dog.modifiers.new('sm3', 'SMOOTH'); m.factor = 0.5; m.iterations = 6; m.vertex_group = 'seam'; apply_mod(dog, m)
+_b = bmesh.new(); _b.from_mesh(dog.data)
+_be = [e for e in _b.edges if e.is_boundary and not any(abs(abs(v.co.y) - 0.041 * S) < 0.025 and abs(v.co.z - (0.76 + HZ) * S) < 0.03 and v.co.x > 0.54 * S for v in e.verts)]
+_r = bmesh.ops.holes_fill(_b, edges=_be, sides=160); _b.to_mesh(dog.data); _b.free()
+log('remaining openings filled', len(_r['faces']))
 for p in dog.data.polygons: p.use_smooth = True
 # the source's custom split normals keep the old seam down the face visible: drop them, weld what is left on the midline
 if dog.data.has_custom_normals:
@@ -365,6 +369,28 @@ _b = bmesh.new(); _b.from_mesh(dog.data)
 _mv = [v for v in _b.verts if abs(v.co.y) < 0.0015 and v.co.x > cut - 0.05]
 _n0 = len(_b.verts); bmesh.ops.remove_doubles(_b, verts=_mv, dist=0.0012); _b.to_mesh(dog.data); _b.free()
 log('midline welded after join', _n0 - len(dog.data.vertices))
+# openings that are not simple loops (holes_fill skips them): close each with a fan to its centre
+_b = bmesh.new(); _b.from_mesh(dog.data); _seen = set(); _nf = 0
+for _e in [e for e in _b.edges if e.is_boundary]:
+    if _e in _seen: continue
+    grp = []; st = [_e]
+    while st:
+        e = st.pop()
+        if e in _seen: continue
+        _seen.add(e); grp.append(e)
+        for v in e.verts:
+            st.extend(e2 for e2 in v.link_edges if e2.is_boundary and e2 not in _seen)
+    vs = {v for e in grp for v in e.verts}
+    c = sum((v.co for v in vs), Vector()) / len(vs)
+    if len(grp) > 140 or (c.x > 0.54 * S and abs(abs(c.y) - 0.041 * S) < 0.025 and abs(c.z - (0.76 + HZ) * S) < 0.03): continue
+    cv = _b.verts.new(c)
+    for e in grp:
+        try: _b.faces.new((e.verts[0], e.verts[1], cv)); _nf += 1
+        except ValueError: pass
+bmesh.ops.recalc_face_normals(_b, faces=_b.faces)
+_b.to_mesh(dog.data); _b.free(); dog.data.update()
+for p in dog.data.polygons: p.use_smooth = True
+log('openings fan-closed faces', _nf)
 log('final dog verts', len(dog.data.vertices), 'faces', len(dog.data.polygons))
 
 # nails: small dark claws at each toe tip (separate mesh, parented to the toe bones)
@@ -391,10 +417,12 @@ def bone_weights(co, sidemask=True, edges=None):
         u = np.clip(((co - h) @ d) / L2, 0, 1)
         dist = np.linalg.norm(co - (h + u[:, None] * d), axis=1)
         w = 1.0 / (dist + 0.006) ** 8
-        if b.name.endswith('.L'): w *= (co[:, 1] > -0.01)
-        if b.name.endswith('.R'): w *= (co[:, 1] < 0.01)
+        if b.name.endswith('.L'): w *= ss(-0.03, 0.02, co[:, 1])   # soft across the midline, no step
+        if b.name.endswith('.R'): w *= ss(-0.03, 0.02, -co[:, 1])
         if b.name.startswith('tail'): w *= (co[:, 0] < -0.40 * S)
         if b.name in ('head',): w *= (co[:, 0] > (0.40 + HX) * S)
+        if b.name.startswith(('humerus', 'scapula')):
+            w *= 0.08 + 0.92 * ss(0.060 * S, 0.100 * S, np.abs(co[:, 1])) * (1 - 0.8 * ss(0.30 * S, 0.36 * S, co[:, 0]))
         W[:, j] = w
     W /= W.sum(1, keepdims=True) + 1e-30
     if edges is not None:
@@ -460,7 +488,7 @@ log('saved')
 if DO_CLAY:
     clay = bpy.data.materials.new('clay'); clay.use_nodes = True
     cb = clay.node_tree.nodes['Principled BSDF']; cb.inputs['Base Color'].default_value = (0.55, 0.52, 0.48, 1); cb.inputs['Roughness'].default_value = 0.6
-    dog.data.materials[0] = clay
+    coat_mat = dog.data.materials[0]; dog.data.materials[0] = clay
     bpy.ops.mesh.primitive_plane_add(size=20); fl = bpy.context.object
     fm = bpy.data.materials.new('floor'); fm.use_nodes = True; fm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.25, 0.25, 0.25, 1)
     fl.data.materials.append(fm)
@@ -493,4 +521,13 @@ if DO_CLAY:
     bpy.context.view_layer.update()
     shot('pose', (1.6, 2.2, 0.7), (0.05, 0, 0.45), 50)
     shot('pose_side', (0.02, 3.4, 0.48), (0.02, 0, 0.45), 50)
+    dog.data.materials[0] = coat_mat   # the posed copy carries the coat texture, not the clay
+    # the fur script finds the nose and eyes by position, so the posed fur copy keeps the head straight (paw lift only)
+    for bn in ('neck_1', 'neck_2', 'head'): pb[bn].rotation_quaternion = (1, 0, 0, 0)
+    bpy.context.view_layer.update()
+    for o in sc.objects: o.select_set(False)
+    dog.select_set(True); nails.select_set(True); bpy.context.view_layer.objects.active = dog
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'basedog_%s_pose.glb' % BREED), use_selection=True, export_skins=False,
+                              export_apply=True, export_yup=True, export_image_format='JPEG')
+    log('posed copy exported')
 log('done')

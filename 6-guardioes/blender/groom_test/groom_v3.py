@@ -173,8 +173,8 @@ def coat(p, nrm):
     out = np.abs(np.sign(y) * nrm[:, 1])
     front = 0.13 - 0.36 * (0.80 - z)                     # back edge of the white collar/shoulder
     zb = 0.56 - 0.12 * ss(-0.12, -0.32, x)                  # lower edge of the saddle, dropping toward the thigh
-    saddle = ss(-0.015, 0.015, front - x) * ss(-0.02, 0.02, z - zb) * ss(-0.555, -0.50, x)
-    thigh = ss(-0.012, 0.012, (-0.22 - 0.20 * (0.52 - z)) - x) * ss(0.16, 0.22, z) * (1 - ss(0.58, 0.64, z)) * ss(-0.35, 0.05, np.sign(y) * nrm[:, 1])
+    saddle = ss(-0.035, 0.035, front - x + 0.02 * noise3(p, 4.0, 51)[:, 0]) * ss(-0.04, 0.04, z - zb + 0.02 * noise3(p, 4.0, 52)[:, 1]) * ss(-0.555, -0.50, x)
+    thigh = ss(-0.03, 0.03, (-0.22 - 0.20 * (0.52 - z)) - x + 0.015 * noise3(p, 5.0, 53)[:, 2]) * ss(0.16, 0.22, z) * (1 - ss(0.58, 0.64, z)) * ss(-0.35, 0.05, np.sign(y) * nrm[:, 1])
     tailb = (1 - ss(-0.52, -0.47, x)) * ss(0.66, 0.73, z)
     headm = ss(0.39, 0.46, x) * ss(0.58, 0.68, z) * (1 - ss(0.2, 0.7, -nz))
     b = np.clip(np.maximum.reduce([saddle, thigh, tailb, headm]), 0, 1)
