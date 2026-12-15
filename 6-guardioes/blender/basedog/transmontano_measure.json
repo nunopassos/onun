@@ -1,15 +1,15 @@
 {
- "withers": 0.8172103762626648,
- "body_length": 0.8731614351272583,
- "length_ratio": 1.0684659481048584,
- "chest_bottom": 0.41049081087112427,
- "chest_depth_ratio": 0.49769261479377747,
+ "withers": 0.797301173210144,
+ "body_length": 0.8318466544151306,
+ "length_ratio": 1.043328046798706,
+ "chest_bottom": 0.40878909826278687,
+ "chest_depth_ratio": 0.48728397488594055,
  "elbow_height": 0.41999998688697815,
- "elbow_ratio": 0.5139435529708862,
+ "elbow_ratio": 0.5267770886421204,
  "tail_tip": 0.23999999463558197,
  "hock": 0.17000000178813934,
- "shoulder_angle": 97.9,
- "elbow_angle": 143.2,
+ "shoulder_angle": 106.7,
+ "elbow_angle": 145.6,
  "stifle_angle": 127.5,
  "hock_angle": 144.2
 }

@@ -125,7 +125,7 @@ def nose_d(p):
 nose = nose_d(tri_c) < 1.0
 log('nose ellipsoid centre', NOSE_C.round(3), 'radii', NOSE_R.round(3))
 pink = (tc[:, 0] > 0.15) & (tc[:, 0] > tc[:, 1] * 1.35) & (tc[:, 0] > tc[:, 2] * 1.3)
-tongue = head & pink & (Z < 0.67) & (X > 0.48)
+tongue = head & pink & (Z < 0.67) & (X > 0.53) & (np.abs(Y) < 0.035)
 lips = head & (X > 0.50) & (Z < 0.66) & (lum < 0.10) & ~nose
 eyes = head & (X > 0.44) & (X < 0.62) & (Z > 0.62) & (Z < 0.76) & (np.abs(Y) > 0.035) & ((tc[:, 0] > 0.18) & (tc[:, 0] > tc[:, 1] * 1.6) & (tc[:, 0] > tc[:, 2] * 1.5) | (lum < 0.08))
 log('faces nose', int(nose.sum()), 'tongue', int(tongue.sum()), 'lips', int(lips.sum()), 'eye-ish', int(eyes.sum()))
@@ -152,7 +152,7 @@ KD_MOUTH.balance()
 # running down the back of the thighs; brindle head with a darker mask round the eyes and muzzle; white throat.
 WHITE = np.array([0.80, 0.76, 0.66], np.float32)
 FAWN = np.array([0.17, 0.135, 0.095], np.float32)     # hair colours are darker than they look: a dense coat
-STRIPE = np.array([0.022, 0.018, 0.015], np.float32)  # scatters light many times and lightens them
+STRIPE = np.array([0.040, 0.033, 0.026], np.float32)  # scatters light many times and lightens them
 MASK = np.array([0.018, 0.015, 0.013], np.float32)
 DIRT = np.array([0.55, 0.47, 0.37], np.float32)
 
@@ -171,12 +171,15 @@ def coat(p, nrm):
     b *= ss(0.12, 0.17, z) * (1 - ss(0.35, 0.65, -nz) * (1 - headm))   # legs and belly stay white
     # brindle: irregular, mostly vertical dark streaks over a grey-fawn ground; finer on the head
     # brindle: thin, broken, wandering dark streaks (not tiger bands)
-    per = np.where(headm > 0.5, 0.020, 0.032)
+    per = np.where(headm > 0.5, 0.017, 0.022) * (0.8 + 0.4 * (0.5 + 0.5 * noise3(p, 2.0, 29)[:, 0]))
     ph = (0.62 * x - 0.78 * z) / per + 3.0 * noise3(p, 3.0, 21)[:, 0] + 1.2 * noise3(p, 9.0, 22)[:, 1] + 0.5 * noise3(p, 28.0, 26)[:, 2]
     s = np.sin(2 * np.pi * ph) + 0.35 * noise3(p, 70.0, 23)[:, 2]
     thr = 0.25 + 0.45 * noise3(p, 7.0, 28)[:, 0]            # streak width wanders
     dash = ss(-0.4, 0.4, noise3(p, 13.0, 27)[:, 1])          # streaks break into dashes
-    dark = ss(thr - 0.3, thr + 0.3, s) * (0.35 + 0.65 * dash) * 0.85
+    ph2 = (0.45 * x - 0.89 * z) / (per * 0.8) + 2.5 * noise3(p, 5.0, 41)[:, 1] + 0.8 * noise3(p, 17.0, 42)[:, 0]
+    s2 = np.sin(2 * np.pi * ph2)
+    dash2 = ss(-0.3, 0.5, noise3(p, 21.0, 43)[:, 2])
+    dark = np.maximum(ss(thr - 0.25, thr + 0.35, s) * (0.2 + 0.8 * dash), 0.7 * ss(0.4, 0.9, s2) * dash2) * 0.68
     ear = ss(0.40, 0.44, x) * ss(0.065, 0.095, np.abs(y)) * (1 - ss(0.70, 0.77, z)) * (1 - ss(0.50, 0.56, x))
     dark = np.clip(dark + 0.35 * ear, 0, 1)
     fawn = FAWN * (0.85 + 0.3 * (0.5 + 0.5 * noise3(p, 3.0, 24)[:, :1]))

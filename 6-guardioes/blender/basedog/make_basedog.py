@@ -11,7 +11,7 @@ from mathutils.kdtree import KDTree
 argv = sys.argv[sys.argv.index('--') + 1:]
 BREED, HEAD_GLB, OUT = argv[0], argv[1], argv[2]
 DO_CLAY = 'noclay' not in argv
-FIT = 0.0 if 'nofit' in argv else 0.3   # how strongly the trunk is pulled toward the breed model
+FIT = 0.0 if 'nofit' in argv else 0.5   # how strongly the trunk is pulled toward the breed model
 os.makedirs(OUT, exist_ok=True)
 T0 = time.time()
 def log(*a): print('BASEDOG %6.1fs' % (time.time() - T0), *a, flush=True)
@@ -24,18 +24,17 @@ def log(*a): print('BASEDOG %6.1fs' % (time.time() - T0), *a, flush=True)
 BREEDS = {
     'transmontano': dict(withers=0.80, length=1.0, width=1.0, head_cut=0.405,
         spine=[(-0.45, 0.69), (-0.31, 0.735), (-0.18, 0.755), (0.00, 0.745), (0.17, 0.735), (0.26, 0.715)],
-        neck=[(0.24, 0.680), (0.345, 0.715), (0.445, 0.745)], head=[(0.445, 0.745), (0.665, 0.665)],
+        neck=[(0.21, 0.665), (0.33, 0.715), (0.445, 0.745)], head=[(0.445, 0.745), (0.665, 0.665)],
         tail=[(-0.45, 0.69), (-0.53, 0.63), (-0.575, 0.53), (-0.595, 0.42), (-0.60, 0.31), (-0.60, 0.24)],
-        front=dict(y=0.125, scap=(0.15, 0.745), shoulder=(0.315, 0.565), elbow=(0.195, 0.420), carpus=(0.180, 0.115),
+        front=dict(y=0.125, scap=(0.18, 0.750), shoulder=(0.315, 0.565), elbow=(0.205, 0.420), carpus=(0.190, 0.115),
                    fetlock=(0.195, 0.042), toe=(0.248, 0.014), ypaw=0.140),
         hind=dict(y=0.115, ilium=(-0.20, 0.765), hip=(-0.335, 0.625), stifle=(-0.225, 0.420), hock=(-0.338, 0.170),
                   fetlock=(-0.312, 0.042), toe=(-0.250, 0.014), ypaw=0.148),
         # trunk masses: centre (x,z), semi-axes (a along x, b lateral, c vertical)
-        trunk=[((0.07, 0.615), (0.25, 0.150, 0.198)),   # rib cage, deep to the elbow
-               ((0.27, 0.605), (0.12, 0.135, 0.180)),   # forechest / prosternum
-               ((0.15, 0.680), (0.12, 0.115, 0.055)),   # withers and shoulder blades (metaball fields add up: keep it small)
-               ((-0.15, 0.655), (0.17, 0.125, 0.160)),  # loin, with tuck-up underneath
-               ((-0.34, 0.655), (0.14, 0.135, 0.150))], # pelvis / croup
+        trunk=[((0.07, 0.612), (0.25, 0.150, 0.190)),   # rib cage, deep to the elbow
+               ((0.258, 0.605), (0.12, 0.135, 0.180)),   # forechest / prosternum
+                              ((-0.15, 0.655), (0.17, 0.125, 0.160)),  # loin, with tuck-up underneath
+               ((-0.288, 0.655), (0.135, 0.132, 0.148))], # pelvis / croup
     ),
 }
 P = BREEDS[BREED]
@@ -116,8 +115,8 @@ for (cx, cz), (a, b, c) in P['trunk']:
     ell(V2((cx, cz)), (a * S * P['length'], b * S * P['width'], c * S))
 # neck: thick, muscled, a modest single dewlap under the throat; it runs on into the kept head
 nk = [V2(p) for p in P['neck']]
-seg_ell(nk[0], nk[1], 0.100 * S, 0.090 * S, lat=0.95)
-seg_ell(nk[1], nk[2] + Vector((0.02, 0, 0)), 0.090 * S, 0.080 * S, lat=0.95)
+seg_ell(nk[0], nk[1], 0.090 * S, 0.078 * S, lat=0.92)
+seg_ell(nk[1], nk[2] + Vector((0.02, 0, 0)), 0.078 * S, 0.070 * S, lat=0.92)
 ell(V2((0.37, 0.615)), (0.07 * S, 0.075 * S, 0.06 * S))       # dewlap
 # tail
 tv = [V2(p) for p in P['tail']]
@@ -144,16 +143,16 @@ def legs(sgn):
     f = P['front']; y = f['y'] * sgn; yp = f['ypaw'] * sgn
     sc_, sh, el, ca, fe, to = (V2(f[k], y if k in ('shoulder', 'elbow') else (y * 0.8 if k == 'scap' else yp))
                                for k in ('scap', 'shoulder', 'elbow', 'carpus', 'fetlock', 'toe'))
-    seg_ell(sc_, sh, 0.060 * S, 0.072 * S, lat=0.55)                                    # scapula + shoulder muscles
-    seg_ell(sh, el, 0.074 * S, 0.058 * S, lat=0.75)                                     # upper arm
-    ell(V2((f['elbow'][0] + 0.03, f['elbow'][1] + 0.075), y * 0.98), (0.07 * S, 0.048 * S, 0.085 * S))   # triceps mass
-    seg_ell(el, ca, 0.056 * S, 0.040 * S, lat=0.85, shift=lambda t: Vector((0.008 * S * math.sin(math.pi * t), 0, 0)))  # forearm
+    seg_ell(sc_, sh, 0.050 * S, 0.064 * S, lat=0.5)                                    # scapula + shoulder muscles
+    seg_ell(sh, el, 0.064 * S, 0.052 * S, lat=0.72)                                     # upper arm
+    ell(V2((f['elbow'][0] + 0.03, f['elbow'][1] + 0.075), y * 0.98), (0.058 * S, 0.040 * S, 0.072 * S))   # triceps mass
+    seg_ell(el, ca, 0.048 * S, 0.036 * S, lat=0.85, shift=lambda t: Vector((0.008 * S * math.sin(math.pi * t), 0, 0)))  # forearm
     ell(el + Vector((-0.035 * S, 0, -0.005 * S)), (0.022 * S, 0.02 * S, 0.024 * S))     # olecranon (point of elbow)
-    seg_ell(ca, fe, 0.040 * S, 0.036 * S, lat=0.9)                                      # pastern
+    seg_ell(ca, fe, 0.036 * S, 0.033 * S, lat=0.9)                                      # pastern
     NAIL_TIPS.extend(paw(sgn, fe, to, yp, True))
     h = P['hind']; y = h['y'] * sgn; yp = h['ypaw'] * sgn
     hp, st, hk, fe, to = (V2(h[k], y if k in ('hip', 'stifle') else yp) for k in ('hip', 'stifle', 'hock', 'fetlock', 'toe'))
-    ell(V2((-0.305, 0.555), y * 0.95), (0.135 * S, 0.075 * S, 0.150 * S))              # thigh (biceps femoris, quads)
+    ell(V2((-0.268, 0.555), y * 0.95), (0.125 * S, 0.075 * S, 0.148 * S))              # thigh (biceps femoris, quads)
     seg_ell(hp, st, 0.075 * S, 0.060 * S, lat=0.9)
     seg_ell(st, hk, 0.062 * S, 0.036 * S, lat=0.8)                                     # gaskin / second thigh
     ell(V2((-0.300, 0.335), yp * 0.97), (0.050 * S, 0.038 * S, 0.085 * S))             # gastrocnemius bulge
@@ -200,18 +199,52 @@ bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
 bm.to_mesh(src.data); bm.free(); src.matrix_world = Matrix.Identity(4)
 # a heavily smoothed copy is the fitting target, so the AI model's lumps are not copied over
 fit_t = src.copy(); fit_t.data = src.data.copy(); fit_t.name = 'fit_target'; col.objects.link(fit_t)
-m = fit_t.modifiers.new('sm', 'SMOOTH'); m.factor = 0.8; m.iterations = 40; apply_mod(fit_t, m)
+for o in sc.objects: o.select_set(False)
+fit_t.select_set(True); bpy.context.view_layer.objects.active = fit_t
+fit_t.data.remesh_voxel_size = 0.012; bpy.ops.object.voxel_remesh()
+m = fit_t.modifiers.new('sm', 'SMOOTH'); m.factor = 1.0; m.iterations = 70; apply_mod(fit_t, m)
 co = arrays(body); x, y, z = co.T
-w_fit = FIT * ss(0.44, 0.62, z) * (1 - ss(cut - 0.06, cut, x)) * ss(-0.50, -0.44, x)
+w_fit = FIT * ss(0.44, 0.62, z) * (1 - ss(cut - 0.06, cut, x)) * ss(-0.42, -0.28, x)   # rump keeps the standard's length
 vgroup(body, 'fit_trunk', w_fit)
-m = body.modifiers.new('fit', 'SHRINKWRAP'); m.target = fit_t; m.wrap_method = 'NEAREST_SURFACEPOINT'; m.vertex_group = 'fit_trunk'; apply_mod(body, m)
-m = body.modifiers.new('sm2', 'SMOOTH'); m.factor = 0.5; m.iterations = 6; m.vertex_group = 'smooth_body'; apply_mod(body, m)
+# move each vertex along its normal by a smoothed offset field (a shrinkwrap bunches vertices into ridges)
+from mathutils.bvhtree import BVHTree
+_tb = bmesh.new(); _tb.from_mesh(fit_t.data); _tbvh = BVHTree.FromBMesh(_tb)
+body.data.update()
+_n = np.empty(len(body.data.vertices) * 3, np.float32); body.data.vertices.foreach_get('normal', _n); _n = _n.reshape(-1, 3)
+_d = np.zeros(len(co), np.float32)
+for i in np.nonzero(w_fit > 0.005)[0]:
+    loc, nrm_, fi, dist = _tbvh.find_nearest(Vector(co[i].tolist()), 0.08)
+    if loc is not None: _d[i] = float(np.dot(np.array(loc) - co[i], _n[i]))
+_tb.free()
+# smooth the offsets on a 3 cm grid (box blur x2), then read them back
+cell = 0.03; g0 = co.min(0) - cell; idx = np.floor((co - g0) / cell).astype(int); shp = idx.max(0) + 2
+acc = np.zeros(shp); cnt = np.zeros(shp)
+m_ = w_fit > 0.005
+np.add.at(acc, tuple(idx[m_].T), _d[m_]); np.add.at(cnt, tuple(idx[m_].T), 1)
+for _ in range(3):
+    for ax in range(3):
+        acc = (np.roll(acc, 1, ax) + acc + np.roll(acc, -1, ax)); cnt = (np.roll(cnt, 1, ax) + cnt + np.roll(cnt, -1, ax))
+fld = acc / np.maximum(cnt, 1e-6)
+fr_ = (co - g0) / cell - 0.5; i0 = np.clip(np.floor(fr_).astype(int), 0, np.array(shp) - 2); tf = np.clip(fr_ - i0, 0, 1)
+dsm = np.zeros(len(co))
+for dx in (0, 1):
+    for dy in (0, 1):
+        for dz in (0, 1):   # trilinear read-back, so no cell edges show
+            wv = (tf[:, 0] if dx else 1 - tf[:, 0]) * (tf[:, 1] if dy else 1 - tf[:, 1]) * (tf[:, 2] if dz else 1 - tf[:, 2])
+            dsm += wv * fld[i0[:, 0] + dx, i0[:, 1] + dy, i0[:, 2] + dz]
+co = co + _n * (dsm * w_fit)[:, None]
+body.data.vertices.foreach_set('co', co.reshape(-1)); body.data.update()
+log('trunk fit offset mean/max cm', round(float(np.abs(dsm * w_fit).mean() * 100), 2), round(float(np.abs(dsm * w_fit).max() * 100), 2))
+m = body.modifiers.new('sm2', 'SMOOTH'); m.factor = 0.8; m.iterations = 18; m.vertex_group = 'fit_trunk'; apply_mod(body, m)
+m = body.modifiers.new('sm2b', 'SMOOTH'); m.factor = 0.5; m.iterations = 4; m.vertex_group = 'smooth_body'; apply_mod(body, m)
 bpy.data.objects.remove(fit_t)
 log('body quads', len(body.data.polygons))
 
 # ------------------------------------------------------------------ 4. keep the breed model's head untouched (UVs, eyes, ears, mouth) and union it on
 bm = bmesh.new(); bm.from_mesh(src.data)
-kill = [f_ for f_ in bm.faces if f_.calc_center_median().x < cut or f_.calc_center_median().z < 0.52 * S]
+def _throat(c):   # the source's throat stub under the jaw: the new neck covers it (ears hang outside |y| 0.07)
+    return c.x < cut + 0.095 * S and c.z < 0.625 * S and abs(c.y) < 0.07 * S
+kill = [f_ for f_ in bm.faces if f_.calc_center_median().x < cut or f_.calc_center_median().z < 0.52 * S or _throat(f_.calc_center_median())]
 bmesh.ops.delete(bm, geom=kill, context='FACES')
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
 # the original head surface is kept exactly as it is (ears, tongue, eyelids, UVs); a hole-filled copy is used
@@ -271,6 +304,8 @@ log('seam welded verts', n0 - len(bm.verts))
 _holes = [e for e in bm.edges if e.is_boundary and e.verts[0].co.x > cut - 0.04 and e.verts[0].co.x < cut + 0.06]
 _r = bmesh.ops.holes_fill(bm, edges=_holes, sides=80)
 log('seam holes filled', len(_r['faces']))
+_sv = [v for v in bm.verts if cut - 0.05 < v.co.x < cut + 0.02 and v.co.z > 0.50 * S]
+for _ in range(4): bmesh.ops.smooth_vert(bm, verts=_sv, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
 bm.to_mesh(body.data); bm.free()
 dog = body; dog.name = 'dog'
 # soften the join ring: smooth only the body-side vertices near the cut
