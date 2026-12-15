@@ -24,7 +24,7 @@ def log(*a): print('BASEDOG %6.1fs' % (time.time() - T0), *a, flush=True)
 BREEDS = {
     'transmontano': dict(withers=0.80, length=1.0, width=1.0, head_cut=0.405,
         spine=[(-0.45, 0.69), (-0.31, 0.735), (-0.18, 0.755), (0.00, 0.745), (0.17, 0.735), (0.26, 0.715)],
-        neck=[(0.21, 0.665), (0.33, 0.715), (0.445, 0.745)], head=[(0.445, 0.745), (0.665, 0.665)],
+        neck=[(0.22, 0.630), (0.335, 0.700), (0.445, 0.745)], head=[(0.445, 0.745), (0.665, 0.665)],
         tail=[(-0.45, 0.69), (-0.53, 0.63), (-0.575, 0.53), (-0.595, 0.42), (-0.60, 0.31), (-0.60, 0.24)],
         front=dict(y=0.125, scap=(0.18, 0.750), shoulder=(0.315, 0.565), elbow=(0.205, 0.420), carpus=(0.190, 0.115),
                    fetlock=(0.195, 0.042), toe=(0.248, 0.014), ypaw=0.140),
@@ -32,7 +32,7 @@ BREEDS = {
                   fetlock=(-0.312, 0.042), toe=(-0.250, 0.014), ypaw=0.148),
         # trunk masses: centre (x,z), semi-axes (a along x, b lateral, c vertical)
         trunk=[((0.07, 0.612), (0.25, 0.150, 0.190)),   # rib cage, deep to the elbow
-               ((0.258, 0.605), (0.12, 0.135, 0.180)),   # forechest / prosternum
+               ((0.250, 0.595), (0.12, 0.130, 0.170)),   # forechest / prosternum
                               ((-0.15, 0.655), (0.17, 0.125, 0.160)),  # loin, with tuck-up underneath
                ((-0.288, 0.655), (0.135, 0.132, 0.148))], # pelvis / croup
     ),
@@ -115,9 +115,10 @@ for (cx, cz), (a, b, c) in P['trunk']:
     ell(V2((cx, cz)), (a * S * P['length'], b * S * P['width'], c * S))
 # neck: thick, muscled, a modest single dewlap under the throat; it runs on into the kept head
 nk = [V2(p) for p in P['neck']]
-seg_ell(nk[0], nk[1], 0.090 * S, 0.078 * S, lat=0.92)
-seg_ell(nk[1], nk[2] + Vector((0.02, 0, 0)), 0.078 * S, 0.070 * S, lat=0.92)
-ell(V2((0.37, 0.615)), (0.07 * S, 0.075 * S, 0.06 * S))       # dewlap
+seg_ell(nk[0], nk[1], 0.082 * S, 0.072 * S, lat=0.86)
+seg_ell(nk[1], nk[2] + Vector((0.02, 0, 0)), 0.072 * S, 0.066 * S, lat=0.86)
+ell(V2((0.395, 0.640)), (0.050 * S, 0.055 * S, 0.040 * S))       # modest dewlap, tucked up under the throat
+seg_ell(V2((0.300, 0.560)), V2((0.410, 0.655)), 0.058 * S, 0.048 * S, lat=0.85)   # throat line, ~45 deg forward
 # tail
 tv = [V2(p) for p in P['tail']]
 for i in range(len(tv) - 1):
@@ -127,12 +128,14 @@ for i in range(len(tv) - 1):
 def paw(sgn, fetlock, toe, ypaw, front=True):
     # four weight-bearing toes, a big pad behind them, nails as a separate mesh; dewclaw on the front inside
     fx, fz = fetlock.x, fetlock.z; tx = toe.x
-    ell(Vector((fx + 0.010 * S, ypaw, 0.030 * S)), (0.046 * S, 0.042 * S, 0.030 * S))                 # metacarpal pad block
-    toes = [(-0.028, 0.036), (-0.0095, 0.047), (0.0095, 0.047), (0.028, 0.036)]
+    ell(Vector((fx + 0.006 * S, ypaw, 0.026 * S)), (0.034 * S, 0.030 * S, 0.024 * S))                 # metacarpal pad block
+    toes = [(-0.021, 0.030), (-0.007, 0.040), (0.007, 0.040), (0.021, 0.030)]
     tips = []
-    for dy, dx in toes:
-        c = Vector((fx + dx * S, ypaw + dy * S * sgn, 0.020 * S))
-        ell(c, (0.024 * S, 0.016 * S, 0.021 * S)); tips.append(c)
+    for dy, dx in toes:   # cat foot: short, tightly bunched toes, knuckles arched up
+        k = Vector((fx + dx * S - 0.004 * S, ypaw + dy * S * sgn, 0.031 * S))
+        ell(k, (0.015 * S, 0.0095 * S, 0.015 * S))                                    # knuckle
+        c = Vector((fx + dx * S + 0.007 * S, ypaw + dy * S * sgn, 0.015 * S))
+        ell(c, (0.014 * S, 0.0090 * S, 0.013 * S)); tips.append(c)                   # toe tip
     if front:
         ell(Vector((fx - 0.012 * S, ypaw - 0.022 * sgn * S, 0.075 * S)), (0.010 * S, 0.008 * S, 0.012 * S))  # dewclaw
         tips.append(Vector((fx - 0.012 * S, ypaw - 0.022 * sgn * S, 0.075 * S)))
@@ -146,18 +149,24 @@ def legs(sgn):
     seg_ell(sc_, sh, 0.050 * S, 0.064 * S, lat=0.5)                                    # scapula + shoulder muscles
     seg_ell(sh, el, 0.064 * S, 0.052 * S, lat=0.72)                                     # upper arm
     ell(V2((f['elbow'][0] + 0.03, f['elbow'][1] + 0.075), y * 0.98), (0.058 * S, 0.040 * S, 0.072 * S))   # triceps mass
-    seg_ell(el, ca, 0.048 * S, 0.036 * S, lat=0.85, shift=lambda t: Vector((0.008 * S * math.sin(math.pi * t), 0, 0)))  # forearm
+    seg_ell(el, ca, 0.044 * S, 0.026 * S, lat=0.80, shift=lambda t: Vector((0.008 * S * math.sin(math.pi * t), 0, 0)))  # forearm
     ell(el + Vector((-0.035 * S, 0, -0.005 * S)), (0.022 * S, 0.02 * S, 0.024 * S))     # olecranon (point of elbow)
-    seg_ell(ca, fe, 0.036 * S, 0.033 * S, lat=0.9)                                      # pastern
+    ell(ca + Vector((0.002 * S, 0, 0)), (0.020 * S, 0.020 * S, 0.016 * S))            # carpal bones (wrist)
+    ell(ca + Vector((-0.020 * S, 0, 0.004 * S)), (0.011 * S, 0.010 * S, 0.013 * S))    # accessory carpal knob
+    seg_ell(ca + Vector((-0.017 * S, 0, 0.11 * S)), ca + Vector((-0.019 * S, 0, 0.01 * S)), 0.010 * S, 0.008 * S, lat=0.8)  # flexor tendons
+    seg_ell(ca, fe, 0.022 * S, 0.020 * S, lat=0.95)                                      # pastern
+    seg_ell(ca + Vector((-0.012 * S, 0, -0.01 * S)), fe + Vector((-0.016 * S, 0, 0.005 * S)), 0.008 * S, 0.008 * S, lat=0.8)  # pastern tendons
     NAIL_TIPS.extend(paw(sgn, fe, to, yp, True))
     h = P['hind']; y = h['y'] * sgn; yp = h['ypaw'] * sgn
     hp, st, hk, fe, to = (V2(h[k], y if k in ('hip', 'stifle') else yp) for k in ('hip', 'stifle', 'hock', 'fetlock', 'toe'))
     ell(V2((-0.268, 0.555), y * 0.95), (0.125 * S, 0.075 * S, 0.148 * S))              # thigh (biceps femoris, quads)
     seg_ell(hp, st, 0.075 * S, 0.060 * S, lat=0.9)
-    seg_ell(st, hk, 0.062 * S, 0.036 * S, lat=0.8)                                     # gaskin / second thigh
-    ell(V2((-0.300, 0.335), yp * 0.97), (0.050 * S, 0.038 * S, 0.085 * S))             # gastrocnemius bulge
-    ell(hk + Vector((-0.018 * S, 0, 0.004 * S)), (0.020 * S, 0.018 * S, 0.026 * S))     # point of hock
-    seg_ell(hk, fe, 0.036 * S, 0.034 * S, lat=0.85)
+    seg_ell(st, hk, 0.060 * S, 0.026 * S, lat=0.78)                                     # gaskin / second thigh
+    ell(V2((-0.292, 0.345), yp * 0.97), (0.046 * S, 0.034 * S, 0.075 * S))             # gastrocnemius bulge
+    ell(hk + Vector((-0.020 * S, 0, 0.008 * S)), (0.013 * S, 0.011 * S, 0.018 * S))     # point of hock (calcaneus)
+    seg_ell(V2((-0.318, 0.290), yp) , hk + Vector((-0.022 * S, 0, 0.012 * S)), 0.011 * S, 0.009 * S, lat=0.8)  # Achilles tendon
+    seg_ell(hk, fe, 0.023 * S, 0.021 * S, lat=0.95)                                     # metatarsus
+    seg_ell(hk + Vector((-0.014 * S, 0, -0.01 * S)), fe + Vector((-0.016 * S, 0, 0.006 * S)), 0.008 * S, 0.008 * S, lat=0.8)  # tendons behind
     NAIL_TIPS.extend(paw(sgn, fe, to, yp, False))
 mirror(legs)
 body_mb = bpy.data.objects.new('body_mb', mb); col.objects.link(body_mb)
@@ -238,6 +247,31 @@ log('trunk fit offset mean/max cm', round(float(np.abs(dsm * w_fit).mean() * 100
 m = body.modifiers.new('sm2', 'SMOOTH'); m.factor = 0.8; m.iterations = 18; m.vertex_group = 'fit_trunk'; apply_mod(body, m)
 m = body.modifiers.new('sm2b', 'SMOOTH'); m.factor = 0.5; m.iterations = 4; m.vertex_group = 'smooth_body'; apply_mod(body, m)
 bpy.data.objects.remove(fit_t)
+_rb = bmesh.new(); _rb.from_mesh(src.data); _rbvh = BVHTree.FromBMesh(_rb)
+body.data.update(); co = arrays(body)
+_n = np.empty(len(co) * 3, np.float32); body.data.vertices.foreach_get('normal', _n); _n = _n.reshape(-1, 3)
+w_det = ss(0.30, 0.48, co[:, 2]) * (1 - ss(cut - 0.04, cut, co[:, 0])) * ss(-0.46, -0.38, co[:, 0])
+raw = np.zeros(len(co)); ok = np.zeros(len(co), bool)
+for i in np.nonzero(w_det > 0.01)[0]:
+    loc, nrm_, fi, dist = _rbvh.find_nearest(Vector(co[i].tolist()), 0.05)
+    if loc is not None: raw[i] = float(np.dot(np.array(loc) - co[i], _n[i])); ok[i] = True
+_rb.free()
+# high-pass on the mesh itself: raw offset minus its neighbourhood average (about 2 cm), so only folds and bumps
+# come across, not the shape (a grid average leaves cell edges)
+_e = np.empty(len(body.data.edges) * 2, np.int64); body.data.edges.foreach_get('vertices', _e); _e = _e.reshape(-1, 2)
+deg = np.bincount(_e.ravel(), minlength=len(co)).astype(np.float64)
+okf = ok.astype(np.float64); mean = raw * okf; wsum = okf.copy()
+for _ in range(60):
+    a = np.zeros(len(co)); b = np.zeros(len(co))
+    np.add.at(a, _e[:, 0], mean[_e[:, 1]]); np.add.at(a, _e[:, 1], mean[_e[:, 0]])
+    np.add.at(b, _e[:, 0], wsum[_e[:, 1]]); np.add.at(b, _e[:, 1], wsum[_e[:, 0]])
+    mean = 0.5 * mean + 0.5 * a / np.maximum(deg, 1); wsum = 0.5 * wsum + 0.5 * b / np.maximum(deg, 1)
+mean = mean / np.maximum(wsum, 1e-6)
+det = np.clip(raw - mean, -0.004, 0.004) * ok * w_det
+co = co + _n * det[:, None]; body.data.vertices.foreach_set('co', co.reshape(-1)); body.data.update()
+vgroup(body, 'detail', w_det)
+m = body.modifiers.new('sm3', 'SMOOTH'); m.factor = 0.5; m.iterations = 2; m.vertex_group = 'detail'; apply_mod(body, m)
+log('surface detail mm mean/max', round(float(np.abs(det).mean() * 1000), 2), round(float(np.abs(det).max() * 1000), 2))
 log('body quads', len(body.data.polygons))
 
 # ------------------------------------------------------------------ 4. keep the breed model's head untouched (UVs, eyes, ears, mouth) and union it on
@@ -372,7 +406,12 @@ withers = z[(np.abs(x - 0.17 * S) < 0.03) & (np.abs(y) < 0.03)].max()
 front_pt = x[(z > 0.5 * S) & (z < 0.65 * S) & (x < cut)].max()
 rear_pt = x[(z > 0.5 * S) & (z < 0.68 * S) & (np.abs(y) > 0.06)].min()
 chest_bottom = z[(np.abs(x - 0.18 * S) < 0.02) & (np.abs(y) < 0.04)].min()
-meas = dict(withers=float(withers), body_length=float(front_pt - rear_pt), length_ratio=float((front_pt - rear_pt) / withers),
+def _mid(xx):   # centre of the neck's side-view cross-section at this x
+    m = (np.abs(y) < 0.02) & (np.abs(x - xx) < 0.006)
+    return 0.5 * (z[m].max() + z[m].min())
+_x0, _x1 = 0.25 * S, cut + 0.01 * S
+neck_front_angle = math.degrees(math.atan2(_mid(_x1) - _mid(_x0), _x1 - _x0))
+meas = dict(neck_front_angle=round(neck_front_angle, 1), withers=float(withers), body_length=float(front_pt - rear_pt), length_ratio=float((front_pt - rear_pt) / withers),
             chest_bottom=float(chest_bottom), chest_depth_ratio=float((withers - chest_bottom) / withers),
             elbow_height=float(J['humerus.L'][1].z), elbow_ratio=float(J['humerus.L'][1].z / withers),
             tail_tip=float(J['tail_%d' % (len(tl) - 1)][1].z), hock=float(J['tibia.L'][1].z), **{k + '_angle': round(v, 1) for k, v in angles.items()})

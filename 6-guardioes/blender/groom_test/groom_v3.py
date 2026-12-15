@@ -152,7 +152,7 @@ KD_MOUTH.balance()
 # running down the back of the thighs; brindle head with a darker mask round the eyes and muzzle; white throat.
 WHITE = np.array([0.80, 0.76, 0.66], np.float32)
 FAWN = np.array([0.17, 0.135, 0.095], np.float32)     # hair colours are darker than they look: a dense coat
-STRIPE = np.array([0.040, 0.033, 0.026], np.float32)  # scatters light many times and lightens them
+STRIPE = np.array([0.030, 0.025, 0.020], np.float32)  # scatters light many times and lightens them
 MASK = np.array([0.018, 0.015, 0.013], np.float32)
 DIRT = np.array([0.55, 0.47, 0.37], np.float32)
 
@@ -171,7 +171,7 @@ def coat(p, nrm):
     b *= ss(0.12, 0.17, z) * (1 - ss(0.35, 0.65, -nz) * (1 - headm))   # legs and belly stay white
     # brindle: irregular, mostly vertical dark streaks over a grey-fawn ground; finer on the head
     # brindle: thin, broken, wandering dark streaks (not tiger bands)
-    per = np.where(headm > 0.5, 0.017, 0.022) * (0.8 + 0.4 * (0.5 + 0.5 * noise3(p, 2.0, 29)[:, 0]))
+    per = np.where(headm > 0.5, 0.018, 0.027) * (0.8 + 0.4 * (0.5 + 0.5 * noise3(p, 2.0, 29)[:, 0]))
     ph = (0.62 * x - 0.78 * z) / per + 3.0 * noise3(p, 3.0, 21)[:, 0] + 1.2 * noise3(p, 9.0, 22)[:, 1] + 0.5 * noise3(p, 28.0, 26)[:, 2]
     s = np.sin(2 * np.pi * ph) + 0.35 * noise3(p, 70.0, 23)[:, 2]
     thr = 0.25 + 0.45 * noise3(p, 7.0, 28)[:, 0]            # streak width wanders
@@ -179,7 +179,7 @@ def coat(p, nrm):
     ph2 = (0.45 * x - 0.89 * z) / (per * 0.8) + 2.5 * noise3(p, 5.0, 41)[:, 1] + 0.8 * noise3(p, 17.0, 42)[:, 0]
     s2 = np.sin(2 * np.pi * ph2)
     dash2 = ss(-0.3, 0.5, noise3(p, 21.0, 43)[:, 2])
-    dark = np.maximum(ss(thr - 0.25, thr + 0.35, s) * (0.2 + 0.8 * dash), 0.7 * ss(0.4, 0.9, s2) * dash2) * 0.68
+    dark = np.maximum(ss(thr - 0.25, thr + 0.35, s) * (0.2 + 0.8 * dash), 0.7 * ss(0.4, 0.9, s2) * dash2) * 0.80
     ear = ss(0.40, 0.44, x) * ss(0.065, 0.095, np.abs(y)) * (1 - ss(0.70, 0.77, z)) * (1 - ss(0.50, 0.56, x))
     dark = np.clip(dark + 0.35 * ear, 0, 1)
     fawn = FAWN * (0.85 + 0.3 * (0.5 + 0.5 * noise3(p, 3.0, 24)[:, :1]))
@@ -326,14 +326,15 @@ def lengths_and_comb(p, nrm):
     headf = ss(0.34, 0.42, x) * ss(0.45, 0.55, z)
     muzz = ss(0.53, 0.60, x) * headf
     ear = headf * ss(0.07, 0.10, np.abs(y)) * (1 - ss(0.70, 0.76, z)) * (1 - ss(0.50, 0.56, x))
-    leg = 1 - ss(0.20, 0.34, z)
+    leg = 1 - ss(0.30, 0.46, z)
+    leg_len = 0.007 + 0.024 * ss(0.05, 0.44, z) ** 1.3
     tail = 1 - ss(-0.53, -0.47, x)
     breech = (1 - ss(-0.38, -0.28, x)) * ss(0.28, 0.36, z) * (1 - ss(0.58, 0.66, z)) * ss(0.2, 0.6, -nrm[:, 0]) * (1 - tail)
     ruff = ss(0.18, 0.26, x) * (1 - ss(0.36, 0.42, x)) * ss(0.40, 0.48, z)
     L = np.full(len(p), 0.050)
     L = L * (1 - ruff) + 0.062 * ruff
+    L = L * (1 - leg) + leg_len * leg
     L = L * (1 - breech) + 0.075 * breech
-    L = L * (1 - leg) + 0.014 * leg
     L = L * (1 - headf) + 0.016 * headf
     L = L * (1 - ear) + 0.011 * ear
     L = L * (1 - muzz) + 0.007 * muzz
