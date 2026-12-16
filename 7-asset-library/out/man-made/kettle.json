@@ -1,0 +1,16 @@
+{
+  "in": "raw/man-made/kettle.glb",
+  "out": "out/man-made/kettle.glb",
+  "tris_in": 976754,
+  "tris_out": 20000,
+  "size_m": [
+    0.182,
+    0.219,
+    0.22
+  ],
+  "parts": 1,
+  "bones": 0,
+  "fbx": "out/man-made/kettle.fbx",
+  "blend": "blend/man-made/kettle.blend",
+  "animations": []
+}

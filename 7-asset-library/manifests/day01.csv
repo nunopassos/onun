@@ -1,0 +1,6 @@
+name,family,subject,tripo_model_id,url,height,tris,credits,notes
+mug,man-made,Ceramic coffee mug,01a28105-c513-7758-a132-d6917886d72d,,0.10,20000,~30,Sprint 0 day 1 pipeline test
+chair,man-made,Oak kitchen chair,01a28106-b583-74df-a1e9-6134d083d965,,0.90,30000,~30,Sprint 0 day 1 pipeline test
+kettle,man-made,Stainless steel stovetop kettle,01a28105-c895-765b-ae35-6f465ce3e786,,0.22,20000,~30,Sprint 0 day 1 pipeline test
+alarm_clock,man-made,Brass twin-bell alarm clock,01a28106-77b8-7d6a-9784-1069725f0273,,0.18,20000,~30,Sprint 0 day 1 pipeline test
+lantern,man-made,Iron hurricane oil lantern,01a28105-b1df-7e4b-8986-9695a9dab15c,,0.30,30000,~30,Sprint 0 day 1 pipeline test

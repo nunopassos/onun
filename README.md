@@ -13,6 +13,8 @@ Nuno's game development playground. One folder per game idea, in the order they 
 | `4-unwound/models/`, `preview/`, `previews/` | Juno and Tick models and renders. | |
 | `5-last-carnival-parked/asset-lab/` | The Last Carnival concept lab: drawings, Tripo models, Blender file and scripts, renders, prompts. | Parked |
 | `5-last-carnival-parked/night-camp/` | Walkable night camp (Godot). Double-click `Play Night Camp.command`. | Parked |
+| `6-guardioes/` | Guardiões: Portuguese guardian dog breeds in 3D (Castro Laboreiro, Transmontano). Truth sheets, references, Tripo models, previews. | Active |
+| `7-asset-library/` | Sprint 0 study library: clean, documented assets with passports. Run `./run.sh manifests/<day>.csv`. | Active |
 
 Undercurrent (idea 3) only ever had mood boards, so it has no folder here.
 Each Godot project only uses paths inside its own folder, so folders can be moved as a whole.

@@ -1,0 +1,16 @@
+{
+  "in": "raw/man-made/lantern.glb",
+  "out": "out/man-made/lantern.glb",
+  "tris_in": 999230,
+  "tris_out": 30000,
+  "size_m": [
+    0.113,
+    0.142,
+    0.3
+  ],
+  "parts": 1,
+  "bones": 0,
+  "fbx": "out/man-made/lantern.fbx",
+  "blend": "blend/man-made/lantern.blend",
+  "animations": []
+}

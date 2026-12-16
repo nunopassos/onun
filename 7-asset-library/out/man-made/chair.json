@@ -1,0 +1,16 @@
+{
+  "in": "raw/man-made/chair.glb",
+  "out": "out/man-made/chair.glb",
+  "tris_in": 990644,
+  "tris_out": 30000,
+  "size_m": [
+    0.574,
+    0.47,
+    0.9
+  ],
+  "parts": 1,
+  "bones": 0,
+  "fbx": "out/man-made/chair.fbx",
+  "blend": "blend/man-made/chair.blend",
+  "animations": []
+}

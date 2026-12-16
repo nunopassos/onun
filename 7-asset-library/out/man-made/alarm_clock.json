@@ -1,0 +1,16 @@
+{
+  "in": "raw/man-made/alarm_clock.glb",
+  "out": "out/man-made/alarm_clock.glb",
+  "tris_in": 998702,
+  "tris_out": 20000,
+  "size_m": [
+    0.069,
+    0.133,
+    0.18
+  ],
+  "parts": 1,
+  "bones": 0,
+  "fbx": "out/man-made/alarm_clock.fbx",
+  "blend": "blend/man-made/alarm_clock.blend",
+  "animations": []
+}

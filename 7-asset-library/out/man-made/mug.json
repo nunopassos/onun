@@ -1,0 +1,16 @@
+{
+  "in": "raw/man-made/mug.glb",
+  "out": "out/man-made/mug.glb",
+  "tris_in": 996426,
+  "tris_out": 20000,
+  "size_m": [
+    0.092,
+    0.123,
+    0.1
+  ],
+  "parts": 1,
+  "bones": 0,
+  "fbx": "out/man-made/mug.fbx",
+  "blend": "blend/man-made/mug.blend",
+  "animations": []
+}
