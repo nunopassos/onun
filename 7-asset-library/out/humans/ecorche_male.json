@@ -1,0 +1,16 @@
+{
+  "in": "raw/humans/ecorche_male.glb",
+  "out": "out/humans/ecorche_male.glb",
+  "tris_in": 997220,
+  "tris_out": 80000,
+  "size_m": [
+    0.302,
+    1.726,
+    1.78
+  ],
+  "parts": 1,
+  "bones": 0,
+  "fbx": "out/humans/ecorche_male.fbx",
+  "blend": "blend/humans/ecorche_male.blend",
+  "animations": []
+}

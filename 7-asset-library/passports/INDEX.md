@@ -2,6 +2,8 @@
 
 | Asset | Family | Triangles | Size (m) | Bones |
 | --- | --- | --- | --- | --- |
+| [ecorche_male](humans/ecorche_male.md) | humans | 80000 | 0.302 x 1.726 x 1.78 | 0 |
+| [skeleton](humans/skeleton.md) | humans | 80000 | 0.266 x 0.637 x 1.75 | 0 |
 | [alarm_clock](man-made/alarm_clock.md) | man-made | 20000 | 0.069 x 0.133 x 0.18 | 0 |
 | [bicycle](man-made/bicycle.md) | man-made | 60000 | 0.727 x 1.822 x 1.05 | 0 |
 | [boot](man-made/boot.md) | man-made | 30000 | 0.094 x 0.226 x 0.17 | 0 |

@@ -1,0 +1,16 @@
+{
+  "in": "raw/humans/skeleton.glb",
+  "out": "out/humans/skeleton.glb",
+  "tris_in": 862870,
+  "tris_out": 80000,
+  "size_m": [
+    0.266,
+    0.637,
+    1.75
+  ],
+  "parts": 1,
+  "bones": 0,
+  "fbx": "out/humans/skeleton.fbx",
+  "blend": "blend/humans/skeleton.blend",
+  "animations": []
+}
