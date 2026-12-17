@@ -1,0 +1,16 @@
+{
+  "in": "raw/man-made/pocket_watch.glb",
+  "out": "out/man-made/pocket_watch.glb",
+  "tris_in": 1937924,
+  "tris_out": 30000,
+  "size_m": [
+    0.049,
+    0.046,
+    0.07
+  ],
+  "parts": 1,
+  "bones": 0,
+  "fbx": "out/man-made/pocket_watch.fbx",
+  "blend": "blend/man-made/pocket_watch.blend",
+  "animations": []
+}

@@ -1,0 +1,16 @@
+{
+  "in": "raw/man-made/desk_lamp.glb",
+  "out": "out/man-made/desk_lamp.glb",
+  "tris_in": 1393036,
+  "tris_out": 29999,
+  "size_m": [
+    0.3,
+    0.529,
+    0.55
+  ],
+  "parts": 1,
+  "bones": 0,
+  "fbx": "out/man-made/desk_lamp.fbx",
+  "blend": "blend/man-made/desk_lamp.blend",
+  "animations": []
+}

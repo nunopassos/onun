@@ -1,0 +1,16 @@
+{
+  "in": "raw/man-made/bottle.glb",
+  "out": "out/man-made/bottle.glb",
+  "tris_in": 983502,
+  "tris_out": 15000,
+  "size_m": [
+    0.074,
+    0.073,
+    0.3
+  ],
+  "parts": 1,
+  "bones": 0,
+  "fbx": "out/man-made/bottle.fbx",
+  "blend": "blend/man-made/bottle.blend",
+  "animations": []
+}

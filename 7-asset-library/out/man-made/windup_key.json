@@ -1,0 +1,16 @@
+{
+  "in": "raw/man-made/windup_key.glb",
+  "out": "out/man-made/windup_key.glb",
+  "tris_in": 731848,
+  "tris_out": 30000,
+  "size_m": [
+    0.063,
+    0.148,
+    0.25
+  ],
+  "parts": 1,
+  "bones": 0,
+  "fbx": "out/man-made/windup_key.fbx",
+  "blend": "blend/man-made/windup_key.blend",
+  "animations": []
+}

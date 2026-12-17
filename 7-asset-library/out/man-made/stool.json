@@ -1,0 +1,16 @@
+{
+  "in": "raw/man-made/stool.glb",
+  "out": "out/man-made/stool.glb",
+  "tris_in": 957686,
+  "tris_out": 20000,
+  "size_m": [
+    0.297,
+    0.296,
+    0.35
+  ],
+  "parts": 1,
+  "bones": 0,
+  "fbx": "out/man-made/stool.fbx",
+  "blend": "blend/man-made/stool.blend",
+  "animations": []
+}

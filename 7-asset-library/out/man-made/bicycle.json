@@ -1,0 +1,16 @@
+{
+  "in": "raw/man-made/bicycle.glb",
+  "out": "out/man-made/bicycle.glb",
+  "tris_in": 1276724,
+  "tris_out": 60000,
+  "size_m": [
+    0.727,
+    1.822,
+    1.05
+  ],
+  "parts": 1,
+  "bones": 0,
+  "fbx": "out/man-made/bicycle.fbx",
+  "blend": "blend/man-made/bicycle.blend",
+  "animations": []
+}

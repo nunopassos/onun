@@ -1,0 +1,16 @@
+{
+  "in": "raw/man-made/teapot.glb",
+  "out": "out/man-made/teapot.glb",
+  "tris_in": 971468,
+  "tris_out": 20000,
+  "size_m": [
+    0.171,
+    0.2,
+    0.16
+  ],
+  "parts": 1,
+  "bones": 0,
+  "fbx": "out/man-made/teapot.fbx",
+  "blend": "blend/man-made/teapot.blend",
+  "animations": []
+}

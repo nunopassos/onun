@@ -1,0 +1,16 @@
+{
+  "in": "raw/man-made/toolbox.glb",
+  "out": "out/man-made/toolbox.glb",
+  "tris_in": 998768,
+  "tris_out": 40000,
+  "size_m": [
+    0.172,
+    0.466,
+    0.35
+  ],
+  "parts": 1,
+  "bones": 0,
+  "fbx": "out/man-made/toolbox.fbx",
+  "blend": "blend/man-made/toolbox.blend",
+  "animations": []
+}

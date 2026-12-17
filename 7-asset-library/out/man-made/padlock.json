@@ -1,0 +1,16 @@
+{
+  "in": "raw/man-made/padlock.glb",
+  "out": "out/man-made/padlock.glb",
+  "tris_in": 1937334,
+  "tris_out": 20000,
+  "size_m": [
+    0.025,
+    0.052,
+    0.08
+  ],
+  "parts": 1,
+  "bones": 0,
+  "fbx": "out/man-made/padlock.fbx",
+  "blend": "blend/man-made/padlock.blend",
+  "animations": []
+}

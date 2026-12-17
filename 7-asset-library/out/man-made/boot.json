@@ -1,0 +1,16 @@
+{
+  "in": "raw/man-made/boot.glb",
+  "out": "out/man-made/boot.glb",
+  "tris_in": 1984182,
+  "tris_out": 30000,
+  "size_m": [
+    0.094,
+    0.226,
+    0.17
+  ],
+  "parts": 1,
+  "bones": 0,
+  "fbx": "out/man-made/boot.fbx",
+  "blend": "blend/man-made/boot.blend",
+  "animations": []
+}

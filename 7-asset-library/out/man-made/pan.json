@@ -1,0 +1,16 @@
+{
+  "in": "raw/man-made/pan.glb",
+  "out": "out/man-made/pan.glb",
+  "tris_in": 984700,
+  "tris_out": 20000,
+  "size_m": [
+    0.146,
+    0.081,
+    0.06
+  ],
+  "parts": 1,
+  "bones": 0,
+  "fbx": "out/man-made/pan.fbx",
+  "blend": "blend/man-made/pan.blend",
+  "animations": []
+}
